@@ -80,14 +80,14 @@ Legend: ✅ done & tested · 🟢 done in code, switches on when you add the key
 - ✅ **My trip hub** (Saved → My trip) — upcoming bookings with countdown (cached for offline), day-by-day itinerary you tick off, route map, help numbers.
 - 🟢 **Crash reporting (Sentry)** — add `EXPO_PUBLIC_SENTRY_DSN`; for readable stack traces later add Sentry's Expo plugin with your org/project.
 - 🟢 **Analytics (PostHog)** — add `EXPO_PUBLIC_POSTHOG_KEY`; tracks screens, bookings, payments, AI chats, stories (no personal data).
-- ✅ **Website** (`website/`) — 43 pages built from the app data: home, every tour/guide/destination/stay (the links the app shares, with previews), privacy & terms for the stores.
-- 🟢 **Links open the app** (Android app links / iOS universal links) — fill in the SHA-256 fingerprint and Apple Team ID (see website/README.md).
+- ✅ **Website** (`frontend/web/`) — 43 pages built from the app data: home, every tour/guide/destination/stay (the links the app shares, with previews), privacy & terms for the stores.
+- 🟢 **Links open the app** (Android app links / iOS universal links) — fill in the SHA-256 fingerprint and Apple Team ID (see frontend/web/README.md).
 
 ## Things only you can provide
-1. Supabase project URL + anon key (→ `mobile/.env`)
+1. Supabase project URL + anon key (→ `frontend/app/.env`)
 2. Run the backend setup once (`backend/README.md`)
 3. Keys: Resend, Khalti, Stripe, Anthropic (Planet AI); Google (and Apple) sign-in; SMS provider; optionally Sentry and PostHog
-4. Phone / WhatsApp numbers (→ `mobile/src/data/tours.ts` → `CONTACT`)
+4. Phone / WhatsApp numbers (→ `frontend/app/src/data/tours.ts` → `CONTACT`)
 5. Real hotel / homestay partners with photos and prices
 6. Expo account login (for the APK download link) and store accounts
-7. Deploy the website (website/README.md) and add your Play / App Store links
+7. Deploy the website (frontend/web/README.md) and add your Play / App Store links

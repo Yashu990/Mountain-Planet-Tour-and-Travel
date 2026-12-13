@@ -5,11 +5,11 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tours, guides, CONTACT, type Tour } from '../mobile/src/data/tours.ts';
-import { destinations, slug as destSlug } from '../mobile/src/data/destinations.ts';
-import { stories as placeStories } from '../mobile/src/data/placeStories.ts';
-import { stays } from '../mobile/src/data/stays.ts';
-import { LEGAL_UPDATED, privacySections, termsSections } from '../mobile/src/data/legal.ts';
+import { tours, guides, CONTACT, type Tour } from '../app/src/data/tours.ts';
+import { destinations, slug as destSlug } from '../app/src/data/destinations.ts';
+import { stories as placeStories } from '../app/src/data/placeStories.ts';
+import { stays } from '../app/src/data/stays.ts';
+import { LEGAL_UPDATED, privacySections, termsSections } from '../app/src/data/legal.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, 'dist');
@@ -51,9 +51,9 @@ function write(path: string, html: string) {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-cpSync(join(here, '../mobile/assets/img'), join(OUT, 'img'), { recursive: true });
+cpSync(join(here, '../app/assets/img'), join(OUT, 'img'), { recursive: true });
 mkdirSync(join(OUT, 'brand'), { recursive: true });
-for (const f of ['logo-mark.png', 'icon.png', 'logo-full.png']) cpSync(join(here, '../mobile/assets/brand', f), join(OUT, 'brand', f));
+for (const f of ['logo-mark.png', 'icon.png', 'logo-full.png']) cpSync(join(here, '../app/assets/brand', f), join(OUT, 'brand', f));
 cpSync(join(here, 'styles.css'), join(OUT, 'styles.css'));
 
 // Home

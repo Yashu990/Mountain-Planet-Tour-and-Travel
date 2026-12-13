@@ -12,7 +12,7 @@ Nothing here needs its own server: it all runs on Supabase.
 | `supabase/migrations/…_accounts_saved_enquiries.sql` | `profiles` (auto-created on sign-up), `saved_trips` (sync across devices, owner-only), `enquiries` (trip requests). |
 | `supabase/migrations/…_bookings.sql` | `bookings` for hotels, homestays, cabs, domestic flights and activity tickets, with status (requested → quoted → confirmed / cancelled / completed), your price (`quote_usd`) and a note to the customer (`team_note`). Customers can read and cancel only their own. |
 | `supabase/migrations/…_stays.sql` | `stays` — partner hotels and homestays shown in the app (gallery, rooms, price per night). |
-| `supabase/seed.sql` | The 18 tours, 3 guides, 12 destinations and 6 **sample** stays, generated from `mobile/src/data` by `npm run seed:generate`. |
+| `supabase/seed.sql` | The 18 tours, 3 guides, 12 destinations and 6 **sample** stays, generated from `frontend/app/src/data` by `npm run seed:generate`. |
 | `supabase/functions/create-booking` | Saves a booking, gives it a reference like `MP-C-7K3Q9`, emails your team and emails the customer a confirmation. |
 | `supabase/functions/submit-enquiry` | Saves a Plan-a-trip request and emails it to your team (via Resend). Validates input, honeypot + 5-per-hour limit per email. |
 | `supabase/functions/delete-account` | Lets a signed-in user delete their account from the app (required by the App Store). |
@@ -37,7 +37,7 @@ removes the profile and saved trips while keeping stories and enquiries (unlinke
    fill it in and run `npm run secrets:set`. Without it, enquiries are still saved — see them in
    **Table Editor → enquiries**.
 4. Connect the app: in Supabase open **Project Settings → API**, copy the **Project URL** and the
-   **anon / publishable** key into `mobile/.env`:
+   **anon / publishable** key into `frontend/app/.env`:
    ```
    EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=…
@@ -67,7 +67,7 @@ removes the profile and saved trips while keeping stories and enquiries (unlinke
   for "price on request".
 - **Approve a story:** Table Editor → `stories` → tick `approved`. Delete the row to reject it.
 - **Trip requests:** Table Editor → `enquiries` (update `status` as you reply: new → replied → booked / closed).
-- **Changed the bundled data in `mobile/src/data`?** Run `npm run seed:generate`, then `npm run db:push`.
+- **Changed the bundled data in `frontend/app/src/data`?** Run `npm run seed:generate`, then `npm run db:push`.
   Note: re-seeding overwrites dashboard edits to those same rows.
 
 ## Local development (optional, needs Docker)

@@ -1,7 +1,7 @@
 # Mountain Planet — mobile app
 
 React Native (Expo SDK 58 + Expo Router) version of the Mountain Planet Nepal website,
-built to the "Warm Heirloom Editorial" design in `../degine.md`.
+built to the "Warm Heirloom Editorial" design in `degine.md` (now replaced by `newdegine.md`).
 
 ## Run it
 
@@ -47,7 +47,7 @@ The intro animation (places of Nepal orbiting into the logo) plays on every laun
 
 ## Backend
 
-The app runs offline on its bundled content. Set up `../backend` (Supabase) and create `mobile/.env`
+The app runs offline on its bundled content. Set up `../../backend` (Supabase) and create `frontend/app/.env`
 from `.env.example` to turn on:
 
 - **Live content** — tours, guides and destinations load from the database (cached for offline use).

@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'mobile/**'
+      - 'frontend/app/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: mobile
+        working-directory: frontend/app
     env:
       # Public app settings (the same values ship inside every copy of the app — not secrets).
       EXPO_PUBLIC_SUPABASE_URL: https://gcdjwwofcgplaixarivx.supabase.co
@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: frontend/app/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -53,7 +53,7 @@ jobs:
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Build release APK
-        working-directory: mobile/android
+        working-directory: frontend/app/android
         # Phones (64- and 32-bit ARM) + x86_64 so the same APK can be tested on the Android emulator.
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: MountainPlanet-apk
-          path: mobile/MountainPlanet.apk
+          path: frontend/app/MountainPlanet.apk
 
       - name: Publish as a release (permanent download link)
         uses: softprops/action-gh-release@v2
@@ -74,5 +74,5 @@ jobs:
             Android test build from commit ${{ github.sha }}.
             Download **MountainPlanet.apk** below on an Android phone, open it and allow installing from this source.
             Connected to the live Supabase project.
-          files: mobile/MountainPlanet.apk
+          files: frontend/app/MountainPlanet.apk
           prerelease: true

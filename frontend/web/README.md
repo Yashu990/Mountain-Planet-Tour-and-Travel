@@ -1,6 +1,6 @@
 # Mountain Planet — website
 
-A fast static site generated from the app's own data (`../mobile/src/data`), so prices, trips,
+A fast static site generated from the app's own data (`../app/src/data`), so prices, trips,
 destinations and stays never get out of sync with the app.
 
 ```bash
@@ -8,7 +8,7 @@ cd website
 node build.ts        # → dist/ (43 pages)
 ```
 
-Deploy: import this `website/` folder into Vercel (or any static host). `vercel.json` already sets
+Deploy: import this `frontend/web/` folder into Vercel (or any static host). `vercel.json` already sets
 the build command and output folder.
 
 ## What's in it
