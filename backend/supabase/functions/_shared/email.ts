@@ -1,7 +1,11 @@
-// Email via Resend (https://resend.com). If RESEND_API_KEY is not set, nothing is sent and
-// sendEmail() returns false — the request is still stored in the database.
+// Email for enquiries and bookings. Two ways to send, checked in this order:
+//   1. Gmail (or any SMTP server): set SMTP_USER and SMTP_PASS (a Gmail *App Password*, not your
+//      normal password). SMTP_HOST defaults to smtp.gmail.com and SMTP_PORT to 465.
+//   2. Resend (https://resend.com): set RESEND_API_KEY.
+// With neither set, nothing is sent and sendEmail() returns false; the request is still stored.
+import nodemailer from 'npm:nodemailer@6.9.16';
 
-export const TEAM_EMAIL = Deno.env.get('ENQUIRY_TO_EMAIL') ?? 'info@mountainplanetnepal.com';
+export const TEAM_EMAIL = Deno.env.get('ENQUIRY_TO_EMAIL') || Deno.env.get('SMTP_USER') || 'info@mountainplanetnepal.com';
 const FROM = Deno.env.get('ENQUIRY_FROM_EMAIL') ?? 'Mountain Planet App <onboarding@resend.dev>';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -13,6 +17,7 @@ export const table = (rows: [string, string][]) =>
     .join('')}</table>`;
 
 export async function sendEmail(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
+  if (Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS')) return sendSmtp(to, subject, html, replyTo);
   const key = Deno.env.get('RESEND_API_KEY');
   if (!key) return false;
   try {
@@ -25,6 +30,34 @@ export async function sendEmail(to: string, subject: string, html: string, reply
     return res.ok;
   } catch (e) {
     console.error('resend error', e);
+    return false;
+  }
+}
+
+/**
+ * Gmail / SMTP. Supabase blocks outgoing ports 25 and 587, so use 465 (SSL), which Gmail supports.
+ * Gmail always sends "from" the signed-in account, so the sender is SMTP_USER; replies go to the traveller.
+ */
+async function sendSmtp(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
+  const user = Deno.env.get('SMTP_USER')!;
+  const port = Number(Deno.env.get('SMTP_PORT') ?? 465);
+  try {
+    const transport = nodemailer.createTransport({
+      host: Deno.env.get('SMTP_HOST') ?? 'smtp.gmail.com',
+      port,
+      secure: port === 465,
+      auth: { user, pass: Deno.env.get('SMTP_PASS')!.replace(/\s+/g, '') },
+    });
+    await transport.sendMail({
+      from: `${Deno.env.get('SMTP_FROM_NAME') ?? 'Mountain Planet Website'} <${user}>`,
+      to,
+      subject,
+      html,
+      ...(replyTo ? { replyTo } : {}),
+    });
+    return true;
+  } catch (e) {
+    console.error('smtp error', e instanceof Error ? e.message : e);
     return false;
   }
 }

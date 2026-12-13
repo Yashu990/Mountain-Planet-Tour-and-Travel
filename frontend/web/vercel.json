@@ -1,9 +1,8 @@
 {
-  "buildCommand": "node build.ts",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
-  "trailingSlash": true,
-  "headers": [
-    { "source": "/.well-known/apple-app-site-association", "headers": [{ "key": "Content-Type", "value": "application/json" }] }
-  ]
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

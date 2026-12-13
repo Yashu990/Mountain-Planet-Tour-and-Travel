@@ -1,6 +1,6 @@
 // submit-enquiry — saves a "Plan a trip" request and emails the Mountain Planet team.
 //
-// POST { name, email, country?, startDate?, travellers?, budget?, tours?: string[], message?, website? }
+// POST { name, email, phone?, country?, startDate?, travellers?, budget?, tours?: string[], message?, website? }
 //   → 200 { ok: true, id, emailed }   |   400 { error }   |   429 { error }
 //
 // Secrets (supabase secrets set ...):
@@ -9,7 +9,8 @@
 //   ENQUIRY_FROM_EMAIL    verified sender, e.g. "Mountain Planet <app@mountainplanetnepal.com>"
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { adminClient, cors, json, userFromRequest } from '../_shared/supabase.ts';
-import { TEAM_EMAIL, esc, sendEmail } from '../_shared/email.ts';
+import { TEAM_EMAIL, sendEmail } from '../_shared/email.ts';
+import { enquiryEmails } from '../_shared/enquiryEmails.ts';
 
 const MAX_PER_HOUR = 5;
 
@@ -43,9 +44,9 @@ Deno.serve(async (req) => {
 
   // Keep only tour slugs that exist.
   const wanted = Array.isArray(body.tours) ? body.tours.filter((s): s is string => typeof s === 'string').slice(0, 20) : [];
-  let tourRows: { slug: string; title: string }[] = [];
+  let tourRows: { slug: string; title: string; img: string; days: number; price_usd: number }[] = [];
   if (wanted.length) {
-    const { data } = await admin.from('tours').select('slug, title').in('slug', wanted);
+    const { data } = await admin.from('tours').select('slug, title, img, days, price_usd').in('slug', wanted);
     tourRows = data ?? [];
   }
 
@@ -69,23 +70,11 @@ Deno.serve(async (req) => {
     return json({ error: 'Could not save your request. Please try again.' }, 500);
   }
 
-  // Email the team (optional).
-  let emailed = false;
-  {
-    const trips = tourRows.map((t) => t.title).join(', ') || 'Custom trip';
-    const fields: [string, string][] = [
-      ['Name', name],
-      ['Email', email],
-      ['Country', row.country ?? '—'],
-      ['Trips', trips],
-      ['Start date', row.start_date ?? '—'],
-      ['Travellers', row.travellers ?? '—'],
-      ['Budget', row.budget ?? '—'],
-    ];
-    const html = `<h2>New trip enquiry</h2><table>${fields.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${esc(v)}</td></tr>`).join('')}</table>${row.message ? `<p>${esc(row.message).replace(/\n/g, '<br>')}</p>` : ''}<p style="color:#888">Enquiry ${saved.id} · sent from the Mountain Planet app</p>`;
-    emailed = await sendEmail(TEAM_EMAIL, `Trip enquiry: ${trips} — ${name}`, html, email);
-    if (emailed) await admin.from('enquiries').update({ emailed: true }).eq('id', saved.id);
-  }
+  // Email the team, then a confirmation to the traveller (both optional: need SMTP or Resend set up).
+  const mail = enquiryEmails({ name, email, phone: str(body.phone, 30), row, tourRows, id: saved.id });
+  const emailed = await sendEmail(TEAM_EMAIL, mail.team.subject, mail.team.html, email);
+  if (emailed) await admin.from('enquiries').update({ emailed: true }).eq('id', saved.id);
+  await sendEmail(email, mail.guest.subject, mail.guest.html, TEAM_EMAIL);
 
   return json({ ok: true, id: saved.id, emailed });
 });

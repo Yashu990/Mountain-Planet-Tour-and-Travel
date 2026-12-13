@@ -1,0 +1,258 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* Travel-portal style: headings use the same clean sans as the body (Fraunces retired). */
+  --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* no script or decorative fonts: everything uses the same clean sans */
+  --font-script: var(--font-sans);
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* ──────────────────────────────────────────────────────────────
+     Mountain Planet Nepal · brand palette
+     Pure white  #FFFFFF   Soft blue  #EFF7FC   Mint      #EAF5EF
+     Fresh green #39845B   Sky blue   #DCEFFA   Lavender  #F2EEFA
+     Charcoal    #263746
+     "-deep" shades are darker versions used for small text and
+     buttons so they pass WCAG AA contrast on light backgrounds.
+     Older token names (cream, sage, peach, gold, night…) are kept and
+     mapped onto this palette so every existing page follows.
+     ────────────────────────────────────────────────────────────── */
+  --color-paper: #FFFFFF;
+  --color-canvas: #EFF7FC;      /* soft blue */
+  --color-cream: #EFF7FC;       /* legacy → soft blue */
+  --color-sage: #EAF5EF;        /* mint */
+  --color-mint: #EAF5EF;
+  --color-soft-green: #C4E2D1;
+  --color-sky: #DCEFFA;         /* sky blue */
+  --color-sky-deep: #24618C;
+  --color-peach: #E3F1E9;       /* legacy → deeper mint */
+  --color-peach-deep: #2C6B48;
+  --color-lavender: #F2EEFA;
+  --color-lavender-mid: #E2DAF3;
+  --color-lavender-deep: #5A4A8C;
+  --color-whatsapp: #25D366;
+  --color-ink: #263746;         /* charcoal */
+  --color-ink-soft: #3E5263;
+  --color-muted: #5F7181;
+  --color-line: #DFE9F0;
+  --color-chip: #EEF5F9;
+  --color-accent: #3B86B8;
+  --color-accent-deep: #24618C;
+  --color-gold: #3B86B8;
+  --color-gold-light: #CFE6F5;
+  --color-gold-deep: #24618C;
+  --color-star: #F2B33D;
+  --color-forest: #39845B;      /* fresh green */
+  --color-forest-deep: #2C6B48;
+  --color-ember: #2C6B48;
+  --color-ember-deep: #22553A;
+  --color-glacier: #3B86B8;
+  --color-night: #263746;
+
+  --shadow-card: 0 1px 2px rgba(38, 55, 70, .05), 0 14px 34px -20px rgba(38, 55, 70, .22);
+  --shadow-lift: 0 2px 6px rgba(38, 55, 70, .06), 0 32px 64px -30px rgba(38, 55, 70, .34);
+  --shadow-float: 0 24px 70px -28px rgba(38, 55, 70, .38), 0 2px 8px rgba(38, 55, 70, .05);
+
+  --ease-out-soft: cubic-bezier(.2, .7, .2, 1);
+}
+
+html { scroll-behavior: smooth; color-scheme: light; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+img { max-width: 100%; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+.gold-text {
+  background: linear-gradient(100deg, #39845B 0%, #3B86B8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes drift-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes drift-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.drift-up { animation: drift-up 38s linear infinite; }
+.drift-down { animation: drift-down 44s linear infinite; }
+
+@keyframes blink { 0%, 80%, 100% { opacity: .2 } 40% { opacity: 1 } }
+.dot { animation: blink 1.2s infinite; }
+.dot:nth-child(2) { animation-delay: .2s; }
+.dot:nth-child(3) { animation-delay: .4s; }
+
+.grain::after {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E");
+}
+
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 40s linear infinite; }
+
+/* Tibetan prayer-flag strip: blue, white, red, green, yellow */
+.flags { background: linear-gradient(90deg,#2b6cb0 0 20%,#f5f5f0 20% 40%,#c0392b 40% 60%,#2f855a 60% 80%,#e3a13a 80% 100%); }
+
+.mist { position: absolute; inset: auto -20% 0 -20%; height: 45%; pointer-events: none; background: radial-gradient(60% 100% at 30% 100%, rgba(255,255,255,.28), transparent 70%); filter: blur(30px); animation: mist 18s ease-in-out infinite alternate; }
+@keyframes mist { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
+
+/* Powered by Boticx Labs badge: slow-moving purple/gold gradient border */
+.boticx-badge {
+  background: linear-gradient(90deg, #a020f0, #e3a13a, #6a2bd8, #c86bff, #a020f0);
+  background-size: 300% 100%;
+  animation: boticx-flow 6s linear infinite;
+}
+@keyframes boticx-flow { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+
+/* ---------- Typography ---------- */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.font-display { letter-spacing: -0.02em; }
+/* Portal headings are bold, and accent words are coloured rather than italic.
+   (Unlayered on purpose so these win over Tailwind's font-weight / italic utilities.) */
+.font-display { font-weight: 700; }
+h1 em, h2 em, h3 em, .font-display em { font-style: normal; font-weight: inherit; }
+/* Plain, upright text everywhere: no italic or slanted styles. */
+em, i, cite, .italic { font-style: normal; }
+
+/* Section eyebrow: small label with a short rule before it */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: .75rem;
+  font-size: .72rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+  color: var(--color-forest-deep);
+}
+.eyebrow::before { content: ''; width: 1.75rem; height: 2px; border-radius: 2px; background: currentColor; opacity: .55; }
+.eyebrow-light { color: var(--color-gold); }
+.eyebrow-green { color: var(--color-forest-deep); }
+.eyebrow-blue { color: var(--color-sky-deep); }
+.eyebrow-lavender { color: var(--color-lavender-deep); }
+
+/* Signature underline: a soft brush-stroke under an accent word */
+.mark-underline {
+  background-image: linear-gradient(transparent 68%, rgba(57,132,91,.18) 68%, rgba(57,132,91,.18) 92%, transparent 92%);
+}
+
+/* Soft curved transition between sections */
+.section-curve { border-radius: 40px 40px 0 0; }
+@media (min-width: 768px) { .section-curve { border-radius: 64px 64px 0 0; } }
+
+/* Horizontal snap scroller used for cards on phones */
+.snap-row { scroll-snap-type: x mandatory; scroll-padding-inline: 1.25rem; }
+.snap-row > * { scroll-snap-align: start; }
+
+/* Topographic contour lines — a quiet brand texture for light sections */
+.topo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300' viewBox='0 0 600 300'%3E%3Cg fill='none' stroke='%2339845B' stroke-opacity='.08' stroke-width='1.2'%3E%3Cpath d='M0 220 C120 160 200 250 320 190 S520 120 600 170'/%3E%3Cpath d='M0 250 C130 190 210 280 330 220 S530 150 600 200'/%3E%3Cpath d='M0 190 C110 130 190 220 310 160 S510 90 600 140'/%3E%3Cpath d='M0 160 C100 100 180 190 300 130 S500 60 600 110'/%3E%3Cpath d='M0 280 C140 220 220 300 340 250 S540 180 600 230'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 600px 300px;
+}
+
+/* Editorial destination mosaic (desktop). Phones and tablets use a simple two-column flow. */
+@media (min-width: 1024px) {
+  .dest-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(220px, auto) repeat(3, 220px) auto;
+    grid-template-areas:
+      'nepal     nepal     everest  pokhara'
+      'annapurna annapurna everest  pokhara'
+      'kathmandu mustang   mustang  janakpur'
+      'kathmandu langtang  chitwan  janakpur'
+      'plan      plan      plan     plan';
+  }
+}
+
+/* Activities accordion (desktop): the focused / hovered panel opens up */
+@media (min-width: 1024px) {
+  .accordion > * { flex: 1 1 0; transition: flex-grow .7s var(--ease-out-soft); }
+  .accordion > *:hover, .accordion > *:focus-within { flex-grow: 2.6; }
+  .accordion:not(:hover):not(:focus-within) > *:first-child { flex-grow: 2.6; }
+  .accordion .acc-more { opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .5s var(--ease-out-soft); }
+  .accordion > *:hover .acc-more, .accordion > *:focus-within .acc-more,
+  .accordion:not(:hover):not(:focus-within) > *:first-child .acc-more { opacity: 1; transform: none; transition-delay: .15s; }
+}
+
+/* Hero image slow zoom (Ken Burns) */
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.09); } }
+.kenburns { animation: kenburns 9s var(--ease-out-soft) forwards; }
+
+/* Slide progress bar */
+@keyframes progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.progress-run { transform-origin: left; animation: progress var(--dur, 7000ms) linear forwards; }
+.progress-paused { animation-play-state: paused; }
+
+/* Loading shimmer */
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.shimmer { position: relative; overflow: hidden; background: var(--color-chip); }
+.shimmer::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: shimmer 1.3s infinite; }
+
+/* WhatsApp float: gentle attention ring */
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(37,211,102,.45); } 70% { box-shadow: 0 0 0 14px rgba(37,211,102,0); } 100% { box-shadow: 0 0 0 0 rgba(37,211,102,0); } }
+.wa-ring { animation: ring 2.6s ease-out 3; }
+
+/* Native date input: make the picker icon match the brand */
+input[type='date']::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+input[type='date']::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235F7181' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; padding-right: 2.25rem !important; }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
+#contact, #experiences, #destinations, #tours, #culture, #packages, #stays, #homestays, #cars, #flights, #enquiry, #who-we-are, #why-us, #stories { scroll-margin-top: 96px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boticx-badge, .mist, .marquee, .drift-up, .drift-down, .kenburns, .wa-ring, .shimmer::after { animation: none; }
+  .progress-run { animation: none; transform: scaleX(1); }
+  html { scroll-behavior: auto; }
+}
+
+/* home hero: the slide title fades up when the photo changes */
+@keyframes hero-caption-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.hero-caption-in { animation: hero-caption-in .7s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hero-caption-in { animation: none; } }
+
+/* home page header floating over the hero photo (desktop) */
+@keyframes hdr-drop { from { transform: translateY(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { header { animation: none !important; } }
+.hdr-over { text-shadow: 0 1px 8px rgb(0 0 0 / .35); }
+.hdr-over .text-ink, .hdr-over .text-ink-soft, .hdr-over .text-\[\#1A5FA8\] { color: #fff; }
+.hdr-over .text-muted { color: rgb(255 255 255 / .78); }
+.hdr-over .text-accent-deep { color: #FFD08A; }
+.hdr-over .text-\[\#C2530C\] { color: #FFB27A; }
+.hdr-over .bg-white, .hdr-over .bg-sky\/60 { background-color: transparent; }
+.hdr-over .border-line { border-color: rgb(255 255 255 / .35); }
+.hdr-over .ring-\[\#1A5FA8\]\/40 { --tw-ring-color: rgb(255 255 255 / .55); }
+.hdr-over .hover\:bg-canvas:hover, .hdr-over .lg\:hover\:bg-canvas:hover, .hdr-over .hover\:bg-sky\/60:hover, .hdr-over .hover\:bg-\[\#FFF4EA\]:hover { background-color: rgb(255 255 255 / .14); }
+.hdr-over .hover\:text-\[\#1A5FA8\]:hover { color: #CFE6FF; }
+
+/* Ask MP avatar: gentle bob */
+@keyframes mp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.mp-bob { animation: mp-bob 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mp-bob { animation: none; } }
+
+/* ---------- motion polish (all of it is switched off for reduced motion) ---------- */
+/* hero: eyebrow fades in, title words rise one by one, the search bar floats up on first load */
+@keyframes hero-word { from { opacity: 0; transform: translateY(.45em); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes hero-eyebrow { from { opacity: 0; letter-spacing: .5em; } to { opacity: 1; letter-spacing: .25em; } }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(28px) scale(.98); } to { opacity: 1; transform: none; } }
+.hero-word { display: inline-block; white-space: pre; animation: hero-word .8s cubic-bezier(.2,.7,.2,1) both; }
+.hero-eyebrow { animation: hero-eyebrow 1s ease-out both; }
+.hero-rise { animation: hero-rise 1s cubic-bezier(.2,.7,.2,1) .35s both; }
+/* cards: lift a little and slowly zoom the photo on hover */
+main a.group:has(img.object-cover), main article.group:has(img.object-cover) { transition: transform .45s cubic-bezier(.2,.7,.2,1), box-shadow .45s; }
+main a.group:has(img.object-cover):hover, main article.group:has(img.object-cover):hover { transform: translateY(-5px); box-shadow: 0 22px 40px -22px rgba(14,51,80,.45); }
+main .group img.object-cover { transition: transform 1s cubic-bezier(.2,.7,.2,1); }
+main .group:hover img.object-cover { transform: scale(1.07); }
+/* section titles: a short green line that draws in when the title scrolls into view */
+.title-line::after { content: ''; display: block; width: 64px; height: 3px; margin: 14px auto 0; border-radius: 3px; background: linear-gradient(90deg, var(--color-forest), var(--color-accent)); }
+@supports (animation-timeline: view()) {
+  @keyframes title-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .title-line::after { animation: title-line linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-word, .hero-eyebrow, .hero-rise, .title-line::after { animation: none !important; }
+  main a.group, main article.group, main .group img.object-cover { transition: none !important; transform: none !important; }
+}

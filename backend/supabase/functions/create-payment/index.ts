@@ -26,7 +26,12 @@ Deno.serve(async (req) => {
     return json({ error: 'Send JSON.' }, 400);
   }
   const provider = b.provider === 'khalti' || b.provider === 'stripe' ? b.provider : null;
-  const appReturn = typeof b.appReturnUrl === 'string' && /^(mountainplanet|exp|exps):\/\//.test(b.appReturnUrl) ? b.appReturnUrl : 'mountainplanet://bookings';
+  // Return to the app (mountainplanet:// / Expo) or to the website, if its address is listed in WEBSITE_ORIGINS
+  // (comma separated, e.g. "https://mountainplanetnepal.com,https://mountain-planet.vercel.app").
+  const siteOrigins = (Deno.env.get('WEBSITE_ORIGINS') ?? '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+  const wanted = typeof b.appReturnUrl === 'string' ? b.appReturnUrl : '';
+  const websiteOk = (() => { try { return siteOrigins.includes(new URL(wanted).origin); } catch { return false; } })();
+  const appReturn = /^(mountainplanet|exp|exps):\/\//.test(wanted) || websiteOk ? wanted : 'mountainplanet://bookings';
   if (!provider) return json({ error: 'Choose a payment method.' }, 400);
 
   const { data: bk } = await admin.from('bookings').select('*').eq('id', String(b.bookingId ?? '')).maybeSingle();
