@@ -7,7 +7,6 @@ import {
 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
-import ServiceIcon from './ServiceIcon';
 import type { IconTone } from '../lib/iconTones';
 import { CONTACT } from '../data/tours';
 import { waLink, WHATSAPP_DISPLAY, FLIGHT_ROUTES } from '../data/services';
@@ -302,7 +301,7 @@ export default function Header() {
           </Link>
 
           <nav aria-label="Main menu" className="hidden h-full items-stretch lg:flex">
-            {primary.map(({ label, to, icon: I, tone }) => (
+            {primary.map(({ label, to }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -312,7 +311,6 @@ export default function Header() {
               >
                 {({ isActive: a }) => (
                   <>
-                    <span className={`hidden rounded-[8px] 2xl:block ${glass ? 'bg-white/95 shadow-sm' : ''}`}><ServiceIcon icon={I} tone={tone} size={26} active={a} /></span>
                     {label}
                     {a && <motion.span layoutId="nav-line" className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#1A5FA8]" />}
                   </>
