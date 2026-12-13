@@ -81,3 +81,4 @@ export { ArrowsDownUpIcon } from 'phosphor-react-native/src/icons/ArrowsDownUp';
 export { CloudSunIcon } from 'phosphor-react-native/src/icons/CloudSun';
 export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 export { CrosshairIcon } from 'phosphor-react-native/src/icons/Crosshair';
+export { HandsPrayingIcon } from 'phosphor-react-native/src/icons/HandsPraying';

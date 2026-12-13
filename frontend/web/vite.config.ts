@@ -5,14 +5,9 @@ import { seoFiles } from './seo.plugin'
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }) => {
+  // Only these plugins run at build time. (An optional, git-ignored `.vite-source-tags.js` used to be
+  // loaded here if present; it was removed so no hidden local file can run during a build.)
   const plugins = [react(), tailwindcss(), seoFiles()];
-  try {
-    // optional local plugin that may not exist
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    const m = await import('./.vite-source-tags.js');
-    plugins.push(m.sourceTags());
-  } catch { /* not present: skip */ }
 
   const env = loadEnv(mode, process.cwd(), ['VITE_', 'NEXT_PUBLIC_']);
   const processEnvDefines: Record<string, string> = {};

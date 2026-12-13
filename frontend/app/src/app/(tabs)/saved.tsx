@@ -79,7 +79,7 @@ export default function Saved() {
             </View>
             <View>
               <Kicker>From</Kicker>
-              <Text style={[type.displayMd, { marginTop: 4 }]}>{price(from)}</Text>
+              <Text style={[type.displayMd, { marginTop: 4 }]}>{from > 0 ? price(from) : 'On request'}</Text>
             </View>
           </Gutter>
 

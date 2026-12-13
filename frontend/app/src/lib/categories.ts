@@ -3,6 +3,7 @@ import {
   AirplaneTiltIcon,
   BookOpenIcon,
   CompassIcon,
+  HandsPrayingIcon,
   LeafIcon,
   MountainsIcon,
   PathIcon,
@@ -20,6 +21,7 @@ const ICON: Record<CatName, Icon> = {
   Wildlife: LeafIcon,
   Adventure: SparkleIcon,
   'Heli Tours': AirplaneTiltIcon,
+  Pilgrimage: HandsPrayingIcon,
   Guides: BookOpenIcon,
 };
 

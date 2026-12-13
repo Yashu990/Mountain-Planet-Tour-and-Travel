@@ -22,6 +22,19 @@ const local: Record<string, number> = {
   '/img/pokhara.jpg': require('../../assets/img/pokhara.jpg'),
   '/img/poonhill.jpg': require('../../assets/img/poonhill.jpg'),
   '/img/rafting.jpg': require('../../assets/img/rafting.jpg'),
+  '/img/mp/annapurna-circuit.jpg': require('../../assets/img/mp/annapurna-circuit.jpg'),
+  '/img/mp/ghorepani.jpg': require('../../assets/img/mp/ghorepani.jpg'),
+  '/img/mp/gosainkunda.jpg': require('../../assets/img/mp/gosainkunda.jpg'),
+  '/img/mp/mardi-himal.jpg': require('../../assets/img/mp/mardi-himal.jpg'),
+  '/img/mp/potala-snow.jpg': require('../../assets/img/mp/potala-snow.jpg'),
+  '/img/mp/lhasa.jpg': require('../../assets/img/mp/lhasa.jpg'),
+  '/img/mp/phewa-boats.jpg': require('../../assets/img/mp/phewa-boats.jpg'),
+  '/img/mp/mustang-village.jpg': require('../../assets/img/mp/mustang-village.jpg'),
+  '/img/mp/bhaktapur-square.jpg': require('../../assets/img/mp/bhaktapur-square.jpg'),
+  '/img/mp/nagarkot.jpg': require('../../assets/img/mp/nagarkot.jpg'),
+  '/img/mp/kathmandu-durbar.jpg': require('../../assets/img/mp/kathmandu-durbar.jpg'),
+  '/img/mp/swayambhu.jpg': require('../../assets/img/mp/swayambhu.jpg'),
+  '/img/mp/bhutan.jpg': require('../../assets/img/mp/bhutan.jpg'),
 };
 
 /** Resolve a bundled path, a remote URL or a data: URI to something expo-image can show. */

@@ -118,7 +118,7 @@ export default function Treks() {
       />
 
       <SectionTitle sub="Our most-loved journeys">Best sellers</SectionTitle>
-      <TopList items={best.map((t) => ({ place: t.region, title: t.title, price: `${t.days} days · from ${price(t.price)}`, img: t.img, onPress: () => router.push(`/tour/${t.slug}`) }))} />
+      <TopList items={best.map((t) => ({ place: t.region, title: t.title, price: `${t.days} days · ${t.price > 0 ? `from ${price(t.price)}` : 'price on request'}`, img: t.img, onPress: () => router.push(`/tour/${t.slug}`) }))} />
 
       <SectionTitle>Trip styles</SectionTitle>
       <TileGrid
@@ -142,7 +142,7 @@ export default function Treks() {
                 <LinearGradient colors={['transparent', 'rgba(7,13,24,0.85)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} />
                 <View style={{ padding: 12 }}>
                   <Text style={styles.shortTitle} numberOfLines={2}>{t.title}</Text>
-                  <Text style={styles.shortSub}>{t.days} day{t.days > 1 ? 's' : ''} · from {price(t.price)}</Text>
+                  <Text style={styles.shortSub}>{t.days} day{t.days > 1 ? 's' : ''} · {t.price > 0 ? `from ${price(t.price)}` : 'price on request'}</Text>
                 </View>
               </Pressable>
             ))}

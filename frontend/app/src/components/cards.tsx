@@ -36,7 +36,7 @@ export function HeroTourCard({ tour, badge = "Editor's pick", style }: { tour: T
         <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
           <Meta icon={ClockIcon} light>{days(tour.days)}</Meta>
           <Meta icon={MountainsIcon} light>{tour.maxAlt.toLocaleString('en-US')} m</Meta>
-          <Meta icon={StarIcon} light fill>{tour.rating.toFixed(1)}</Meta>
+          {tour.reviews > 0 ? <Meta icon={StarIcon} light fill>{tour.rating.toFixed(1)}</Meta> : null}
         </View>
       </View>
     </Tap>
@@ -55,8 +55,8 @@ export function TourRow({ tour, action = 'View journey' }: { tour: Tour; action?
         <Text style={[type.headlineMd, { marginBottom: 8 }]} numberOfLines={2}>{tour.title}</Text>
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
           <Meta icon={ClockIcon}>{days(tour.days)}</Meta>
-          <Meta icon={StarIcon} fill>{tour.rating.toFixed(1)}</Meta>
-          <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>from {price(tour.price)}</Text>
+          {tour.reviews > 0 ? <Meta icon={StarIcon} fill>{tour.rating.toFixed(1)}</Meta> : null}
+          <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>{tour.price > 0 ? `from ${price(tour.price)}` : 'Price on request'}</Text>
         </View>
         <TextButton label={action} onPress={go} style={{ alignSelf: 'flex-start', marginLeft: -4 }} />
       </View>
@@ -71,7 +71,7 @@ export function TourTile({ tour, width }: { tour: Tour; width: number }) {
     <Tap onPress={() => router.push(`/tour/${tour.slug}`)} style={{ width }} accessibilityRole="button" accessibilityLabel={tour.title}>
       <Image source={img(tour.img)} style={[styles.tileImg, { width, height: width }]} contentFit="cover" transition={200} accessibilityLabel={tour.title} />
       <Text style={[type.headlineSm, { marginTop: 10, fontSize: 16, lineHeight: 20 }]} numberOfLines={2}>{tour.title}</Text>
-      <Text style={[type.bodySm, { color: colors.onSurfaceVariant, marginTop: 2 }]}>{days(tour.days)} · {price(tour.price)}</Text>
+      <Text style={[type.bodySm, { color: colors.onSurfaceVariant, marginTop: 2 }]}>{days(tour.days)} · {tour.price > 0 ? price(tour.price) : 'Price on request'}</Text>
     </Tap>
   );
 }

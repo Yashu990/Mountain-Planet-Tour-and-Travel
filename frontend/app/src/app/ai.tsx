@@ -148,11 +148,13 @@ export default function PlanetAI() {
                   <View style={{ padding: 10 }}>
                     <Text style={[type.headlineSm, { fontSize: 14, lineHeight: 18 }]} numberOfLines={2}>{t.title}</Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                      <Text style={[type.bodySm, { fontSize: 12, color: colors.onSurfaceVariant }]}>{t.days}d · {price(t.price)}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                        <StarIcon size={12} color={colors.primary} weight="fill" />
-                        <Text style={[type.bodySm, { fontSize: 12, color: colors.onSurfaceVariant }]}>{t.rating}</Text>
-                      </View>
+                      <Text style={[type.bodySm, { fontSize: 12, color: colors.onSurfaceVariant }]}>{t.days}d · {t.price > 0 ? price(t.price) : 'Price on request'}</Text>
+                      {t.reviews > 0 ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                          <StarIcon size={12} color={colors.primary} weight="fill" />
+                          <Text style={[type.bodySm, { fontSize: 12, color: colors.onSurfaceVariant }]}>{t.rating}</Text>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
                 </Pressable>

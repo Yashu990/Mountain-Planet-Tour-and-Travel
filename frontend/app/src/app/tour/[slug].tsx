@@ -49,8 +49,8 @@ export default function TourDetail() {
       footer={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View style={{ flexShrink: 1 }}>
-            <Kicker style={{ fontSize: 9 }}>From, per person</Kicker>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[type.headlineLg, { marginTop: 2 }]}>{price(tour.price)}</Text>
+            <Kicker style={{ fontSize: 9 }}>{tour.price > 0 ? 'From, per person' : 'Price'}</Kicker>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[type.headlineLg, { marginTop: 2 }]}>{tour.price > 0 ? price(tour.price) : 'On request'}</Text>
           </View>
           <PrimaryButton label="Enquire now" onPress={() => router.push({ pathname: '/plan', params: { tour: tour.slug } })} style={{ flex: 1, minWidth: 150, paddingVertical: 16, paddingHorizontal: 16 }} />
         </View>
@@ -59,11 +59,13 @@ export default function TourDetail() {
       <Gutter>
         <Kicker style={{ color: colors.primary }}>{tour.category} · {tour.region}</Kicker>
         <Text style={[type.displayLg, { marginTop: 10 }]}>{tour.title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
-          <StarIcon size={16} color={colors.primary} weight="fill" />
-          <Text style={[type.labelMd, { fontFamily: fonts.sansSemi }]}>{tour.rating.toFixed(1)}</Text>
-          <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>({tour.reviews} reviews)</Text>
-        </View>
+        {tour.reviews > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+            <StarIcon size={16} color={colors.primary} weight="fill" />
+            <Text style={[type.labelMd, { fontFamily: fonts.sansSemi }]}>{tour.rating.toFixed(1)}</Text>
+            <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>({tour.reviews} reviews)</Text>
+          </View>
+        ) : null}
 
         {/* kicker stat strip */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.lg }}>
