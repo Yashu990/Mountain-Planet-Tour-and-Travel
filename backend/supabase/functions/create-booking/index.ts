@@ -9,7 +9,8 @@
 //   → 200 { ok: true, id, reference, emailed }   |   400 / 429 { error }
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { adminClient, cors, json, userFromRequest } from '../_shared/supabase.ts';
-import { TEAM_EMAIL, sendEmail, table } from '../_shared/email.ts';
+import { TEAM_EMAIL, sendEmail } from '../_shared/email.ts';
+import { bookingEmails } from '../_shared/bookingEmails.ts';
 
 const KINDS = { hotel: 'Hotel', homestay: 'Homestay', cab: 'Cab / vehicle', flight: 'Domestic flight', ticket: 'Activity ticket' } as const;
 type Kind = keyof typeof KINDS;
@@ -79,11 +80,13 @@ Deno.serve(async (req) => {
 
   let staySlug: string | null = null;
   let stayName = '';
+  let stayImg = '';
   if ((kind === 'hotel' || kind === 'homestay') && str(b.staySlug, 80)) {
-    const { data } = await admin.from('stays').select('slug, name').eq('slug', str(b.staySlug, 80)).maybeSingle();
+    const { data } = await admin.from('stays').select('slug, name, images').eq('slug', str(b.staySlug, 80)).maybeSingle();
     if (data) {
       staySlug = data.slug;
       stayName = data.name;
+      stayImg = Array.isArray(data.images) && typeof data.images[0] === 'string' ? data.images[0] : '';
     }
   }
 
@@ -136,20 +139,13 @@ Deno.serve(async (req) => {
     ...(location ? ([[kind === 'cab' ? 'Pickup' : kind === 'flight' ? 'From' : 'Where', location]] as [string, string][]) : []),
     ...(destination ? ([[kind === 'cab' ? 'Drop-off' : 'To', destination]] as [string, string][]) : []),
     ['Guests', String(guests)],
-    ...Object.entries(details).map(([k, v]) => [k, String(v)] as [string, string]),
-    ['Name', name],
-    ['Email', email],
-    ['Phone', phone || '—'],
-    ...(row.notes ? ([['Notes', row.notes]] as [string, string][]) : []),
+    ...Object.entries(details).map(([k, v]) => [k.charAt(0).toUpperCase() + k.slice(1), String(v)] as [string, string]),
   ];
 
-  const teamOk = await sendEmail(TEAM_EMAIL, `New ${KINDS[kind].toLowerCase()} booking ${saved.reference} — ${name}`, `<h2>New booking request</h2>${table(rows)}<p style="color:#888">Update status and quote in Supabase → Table Editor → bookings.</p>`, email);
-  await sendEmail(
-    email,
-    `We received your booking request ${saved.reference}`,
-    `<p>Namaste ${name.split(' ')[0]},</p><p>Thank you for booking with Mountain Planet Nepal. Our Kathmandu team is checking availability and will confirm the price within 24 hours.</p>${table(rows.filter(([k]) => !['Name', 'Email', 'Phone'].includes(k)))}<p>Reply to this email if anything changes.</p><p>— Mountain Planet Nepal</p>`,
-    TEAM_EMAIL,
-  );
+  // Branded emails (same layout as the trip-enquiry emails): one to the team, one to the traveller.
+  const mail = bookingEmails({ reference: saved.reference, kind, kindLabel: KINDS[kind], name, email, phone, stayName, stayImg, when, rows, notes: row.notes });
+  const teamOk = await sendEmail(TEAM_EMAIL, mail.team.subject, mail.team.html, email);
+  await sendEmail(email, mail.guest.subject, mail.guest.html, TEAM_EMAIL);
   if (teamOk) await admin.from('bookings').update({ emailed: true }).eq('id', saved.id);
 
   return json({ ok: true, id: saved.id, reference: saved.reference, emailed: teamOk });
