@@ -1177,3 +1177,39 @@ on conflict (slug) do update set
   includes = excluded.includes, sort_order = excluded.sort_order, published = true, updated_at = now();
 
 update public.tours set published = false, updated_at = now() where slug not in ('everest-base-camp-trek', 'annapurna-circuit-trek', 'ghorepani-poon-hill-trek', 'holiday-poon-hill-trek-chitwan', 'langtang-gosainkunda-trek', 'mardi-himal-trek', 'muktinath-temple-trek', 'kailash-mansarovar-via-kerung-lhasa', 'kailash-mansarovar-via-lhasa', 'nepal-tour-10-days', 'nepal-mustang-tour', 'grand-nepal-tour', 'golden-triangle-nepal', 'grand-tour-of-nepal', 'land-of-polyandry-humla', 'nepal-economy-tour', 'amazing-nepal', 'bhutan-tour', 'nepal-bhutan-tour');
+
+-- ===== 20261216001500_review_replies.sql =====
+-- Partners can post one public reply to each approved review of their own property
+-- (shown under the review; editable). Only through partner_reply_review(), which checks ownership.
+alter table public.reviews add column if not exists partner_reply text check (partner_reply is null or char_length(partner_reply) between 2 and 1000);
+alter table public.reviews add column if not exists partner_reply_at timestamptz;
+
+create or replace function public.partner_reply_review(review uuid, reply text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then raise exception 'Please log in.'; end if;
+  if reply is not null and char_length(trim(reply)) < 2 then raise exception 'Please write a reply.'; end if;
+  update public.reviews r
+     set partner_reply = nullif(trim(reply), ''), partner_reply_at = case when nullif(trim(reply), '') is null then null else now() end
+   where r.id = review
+     and r.approved
+     and exists (
+       select 1 from public.stays s join public.partners p on p.id = s.partner_id
+        where s.slug = r.stay_slug and p.owner_id = (select auth.uid()) and p.status = 'approved'
+     );
+  if not found then raise exception 'You can only reply to reviews of your own property.'; end if;
+end $$;
+
+revoke all on function public.partner_reply_review(uuid, text) from public, anon;
+grant execute on function public.partner_reply_review(uuid, text) to authenticated;
+
+-- ===== 20261216001600_listing_brand.sql =====
+-- Brand profile for partner listings: logos (square, wide, dark-background), tagline and short bio.
+-- Images go in the existing public listing-photos bucket (the partner's own folder).
+alter table public.stays add column if not exists logo_url text check (logo_url is null or char_length(logo_url) <= 500);
+alter table public.stays add column if not exists logo_wide_url text check (logo_wide_url is null or char_length(logo_wide_url) <= 500);
+alter table public.stays add column if not exists logo_dark_url text check (logo_dark_url is null or char_length(logo_dark_url) <= 500);
+alter table public.stays add column if not exists tagline text check (tagline is null or char_length(tagline) <= 80);
+alter table public.stays add column if not exists short_bio text check (short_bio is null or char_length(short_bio) <= 250);
+
+grant update (logo_url, logo_wide_url, logo_dark_url, tagline, short_bio) on public.stays to authenticated;

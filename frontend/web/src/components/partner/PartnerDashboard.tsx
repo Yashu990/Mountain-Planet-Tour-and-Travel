@@ -83,13 +83,9 @@ export default function PartnerDashboard({ partner }: { partner: Partner }) {
         listing={listing}
         bookings={bookings}
         onPauseToggle={togglePause}
-        pages={{
-          reservations: (q) => <Bookings key={q} rows={bookings} onDone={reloadBookings} initialQuery={q} />,
-          inventory: <Rooms slug={listing.slug} />,
-          rates: <Calendar slug={listing.slug} />,
-          revenue: <Earnings partner={partner} rows={bookings} />,
-          listing: <ListingEditor listing={listing} onChange={reloadListing} />,
-        }}
+        reloadBookings={async () => { await reloadBookings(); }}
+        reloadListing={async () => { await reloadListing(); }}
+        media={<ListingEditor listing={listing} onChange={reloadListing} />}
       />
     );
   }
