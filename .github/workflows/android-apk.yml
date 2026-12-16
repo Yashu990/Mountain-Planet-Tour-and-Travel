@@ -27,8 +27,8 @@ jobs:
         working-directory: frontend/app
     env:
       # Public app settings (the same values ship inside every copy of the app — not secrets).
-      EXPO_PUBLIC_SUPABASE_URL: https://gcdjwwofcgplaixarivx.supabase.co
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_74ys7h88Ghi6vzmwlXPupw_T-X_mOwk
+      EXPO_PUBLIC_SUPABASE_URL: https://kjaewvumnzfsbohcynin.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_x1Me54FeEearRmpL9MgubA_HR3y662q
       NODE_ENV: production
     steps:
       - uses: actions/checkout@v4
