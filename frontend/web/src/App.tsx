@@ -7,6 +7,7 @@ import { AuthProvider } from './lib/auth';
 import AuthReturn from './components/AuthReturn';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import { ChromeProvider, useChrome } from './lib/chrome';
 import SherpaAI from './components/SherpaAI';
 import Home from './pages/Home';
 import { WhatsAppFloat } from './components/WhatsApp';
@@ -155,8 +156,24 @@ function AppRoutes() {
 /** Trip-planner and WhatsApp bubbles are for travellers; on partner and staff pages they cover buttons. */
 function CustomerFloats() {
   const { pathname } = useLocation();
-  if (/^\/(partner|admin|plan|plan-trip)\b/.test(pathname)) return null;
+  const { bare } = useChrome();
+  if (bare || /^\/(partner|admin|plan|plan-trip)\b/.test(pathname)) return null;
   return <><SherpaAI /><WhatsAppFloat /></>;
+}
+
+/** Website header + footer around the pages, unless a full-screen workspace turned them off. */
+function SiteChrome({ ready }: { ready: boolean }) {
+  const { bare } = useChrome();
+  return (
+    <>
+      {!bare && <Header />}
+      <main className={bare ? '' : 'min-h-[60vh]'}>
+        {ready && <AppRoutes />}
+      </main>
+      {!bare && <Footer />}
+      <CustomerFloats />
+    </>
+  );
 }
 
 export default function App() {
@@ -171,12 +188,9 @@ export default function App() {
         <AuthReturn />
         <Intro ready={ready} setReady={setReady} />
         <ScrollTop />
-        <Header />
-        <main className="min-h-[60vh]">
-          {ready && <AppRoutes />}
-        </main>
-        <Footer />
-        <CustomerFloats />
+        <ChromeProvider>
+          <SiteChrome ready={ready} />
+        </ChromeProvider>
       </StoreProvider>
       </AuthProvider>
       </MotionConfig>

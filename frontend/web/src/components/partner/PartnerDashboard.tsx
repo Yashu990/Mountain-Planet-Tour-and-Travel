@@ -12,6 +12,7 @@ import {
 import { errorText } from '../../lib/supabase';
 import { Field, Box, inputCls, npr } from './ui';
 import { Progress } from './PartnerGuide';
+import PartnerWorkspace from './PartnerWorkspace';
 
 /* ================================================================ shell
    Before the listing is live: the sign-up progress bar and the setup tabs.
@@ -73,7 +74,27 @@ export default function PartnerDashboard({ partner }: { partner: Partner }) {
     );
   }
 
-  /* ---------------- live: extranet */
+  /* ---------------- live hotel / homestay: full-screen partner extranet */
+  if (canList && listing) {
+    const togglePause = async () => { try { await setListingPaused(listing.slug, listing.status === 'live'); await reloadListing(); } catch (e) { setError(errorText(e)); } };
+    return (
+      <PartnerWorkspace
+        partner={partner}
+        listing={listing}
+        bookings={bookings}
+        onPauseToggle={togglePause}
+        pages={{
+          reservations: (q) => <Bookings key={q} rows={bookings} onDone={reloadBookings} initialQuery={q} />,
+          inventory: <Rooms slug={listing.slug} />,
+          rates: <Calendar slug={listing.slug} />,
+          revenue: <Earnings partner={partner} rows={bookings} />,
+          listing: <ListingEditor listing={listing} onChange={reloadListing} />,
+        }}
+      />
+    );
+  }
+
+  /* ---------------- live transport / trek partner (no listing): simple extranet */
   const t = tab ?? 'overview';
   const pending = (bookings ?? []).filter((b) => b.partner_status === 'pending').length;
   return (
@@ -294,9 +315,9 @@ function Overview({ partner, listing, bookings, onBookingDone, go }: { partner: 
 /* ---------------------------------------------------------------- bookings */
 
 type Filter = 'all' | 'pending' | 'upcoming' | 'past' | 'declined';
-function Bookings({ rows, onDone }: { rows: PartnerBooking[] | null; onDone: () => void }) {
+function Bookings({ rows, onDone, initialQuery = '' }: { rows: PartnerBooking[] | null; onDone: () => void; initialQuery?: string }) {
   const [filter, setFilter] = useState<Filter>('all');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   if (!rows) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
   const today = day(addDays(0));
   const match = (b: PartnerBooking) => {
