@@ -10,6 +10,8 @@ import { Callout, Card, Field, Gutter, Hairline, Kicker, PrimaryButton, Screen, 
 import { SignInOptions } from '@/components/SignInOptions';
 import { useCurrency } from '@/lib/currency';
 import { BackHeader } from '@/components/BackHeader';
+import { PartnerAccountNotice } from '@/components/PartnerAccountNotice';
+import { isPartnerAccount, useIsPartner } from '@/lib/partners';
 import { Avatar } from '@/components/Avatar';
 import { PartnerEntry } from '@/components/PartnerEntry';
 import { LoginChoices } from '@/components/LoginChoices';
@@ -33,6 +35,7 @@ export function AccountView({ inTab = false }: { inTab?: boolean }) {
   const params = useLocalSearchParams<{ mode?: string }>();
   const [passwordDone, setPasswordDone] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const isPartner = useIsPartner(auth.user?.id);
 
   const changePhoto = async () => {
     if (!auth.user) return;
@@ -82,6 +85,11 @@ export function AccountView({ inTab = false }: { inTab?: boolean }) {
         }
       } else {
         await auth.signIn(email, password);
+        // Partner (hotel / homestay) accounts are kept out of the customer area.
+        if (await isPartnerAccount()) {
+          await auth.signOut();
+          throw new Error('This is a partner (hotel / homestay) account. Please use Partner login (menu → Partner login).');
+        }
       }
       toast('Signed in — your board now syncs');
     });
@@ -256,6 +264,14 @@ export function AccountView({ inTab = false }: { inTab?: boolean }) {
 
   /* ---------- signed out ---------- */
   const title = mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back';
+  if (auth.user && isPartner) {
+    return (
+      <Screen tabs={inTab}>
+        {inTab ? null : <BackHeader />}
+        <PartnerAccountNotice />
+      </Screen>
+    );
+  }
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen modal={!inTab} tabs={inTab}>

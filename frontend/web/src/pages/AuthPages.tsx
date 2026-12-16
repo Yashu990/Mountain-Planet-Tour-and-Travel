@@ -143,7 +143,8 @@ function PanelText({ title, text, cta, onCta }: { title: string; text: string; c
 /* ------------------------------------------------------------------ the forms */
 
 function LoginForm({ next }: { next: string }) {
-  const { login } = useAuth();
+  const { login, logout } = useAuth();
+  const [partnerBlocked, setPartnerBlocked] = useState(false);
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -154,7 +155,13 @@ function LoginForm({ next }: { next: string }) {
     setError('');
     setBusy(true);
     try {
-      await login(email, password);
+      const u = await login(email, password);
+      // Partner accounts are kept out of the customer area: they sign in through the Partner portal.
+      if (u.isPartner && !next.startsWith('/partner') && u.role !== 'admin') {
+        await logout();
+        setPartnerBlocked(true);
+        return;
+      }
       navigate(next, { replace: true });
     } catch (x) {
       setError(message(x));
@@ -170,6 +177,7 @@ function LoginForm({ next }: { next: string }) {
       <PasswordField id="login-password" label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
       <div className="text-right"><Link to="/forgot-password" className="text-sm font-semibold text-[#1A5FA8] hover:underline">Forgot your password?</Link></div>
       {error && <Alert>{error}</Alert>}
+      {partnerBlocked && <Alert>This is a partner (hotel / homestay) account. Partner accounts can’t use the customer area — please <Link to="/login?next=/partner" className="font-bold underline" onClick={() => setPartnerBlocked(false)}>log in to the Partner portal</Link>.</Alert>}
       <Submit busy={busy}>Log in</Submit>
     </form>
   );

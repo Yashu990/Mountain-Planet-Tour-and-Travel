@@ -27,6 +27,8 @@ export default function Account() {
   if (!enabled) return <Navigate to="/" replace />;
   if (loading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="h-8 w-8 animate-spin text-[#1A5FA8]" /></div>;
   if (!user) return <Navigate to="/login?next=/account" replace />;
+  // Partner accounts don't have a customer account area: send them to their portal.
+  if (user.isPartner && user.role !== 'admin') return <Navigate to="/partner" replace />;
 
   const tabs: { id: Tab; label: string; Icon: typeof Heart }[] = [
     { id: 'trips', label: 'Saved trips', Icon: Heart },

@@ -194,3 +194,25 @@ export async function reviewPartner(id: string, decision: 'approved' | 'rejected
   const { error } = await supabase.rpc('review_partner', { partner_id: id, decision, note: note ?? null });
   if (error) throw new Error(friendly(error.message));
 }
+
+/** True when the signed-in account is a hotel / homestay partner (they are kept out of the customer area). */
+export async function isPartnerAccount(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return false;
+  const { data } = await supabase.from('partners').select('id').eq('owner_id', u.user.id).maybeSingle();
+  return !!data;
+}
+
+/** Whether the given signed-in user is a partner account (null while checking). */
+export function useIsPartner(userId?: string | null): boolean | null {
+  const [state, setState] = useState<{ id: string | null; value: boolean | null }>({ id: null, value: null });
+  useEffect(() => {
+    let alive = true;
+    if (!supabase || !userId) return;
+    supabase.from('partners').select('id').eq('owner_id', userId).maybeSingle().then(({ data }) => { if (alive) setState({ id: userId, value: !!data }); });
+    return () => { alive = false; };
+  }, [userId]);
+  if (!userId) return false;
+  return state.id === userId ? state.value : null;
+}

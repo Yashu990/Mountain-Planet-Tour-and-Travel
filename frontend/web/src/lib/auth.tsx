@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseEnabled, siteUrl, errorText } from './supabase';
 
-export interface User { id: string; email: string; name: string; phone: string; country: string; createdAt: string; avatarUrl?: string; role?: 'customer' | 'admin' }
+export interface User { id: string; email: string; name: string; phone: string; country: string; createdAt: string; avatarUrl?: string; role?: 'customer' | 'admin'; /** Hotel / homestay partner account (kept out of the customer area). */ isPartner?: boolean }
 
 export class AuthError extends Error {}
 
@@ -34,7 +34,10 @@ const Ctx = createContext<AuthValue | null>(null);
 async function loadUser(session: Session | null): Promise<User | null> {
   if (!session?.user || !supabase) return null;
   const u = session.user;
-  const { data: p } = await supabase.from('profiles').select('full_name, phone, country, avatar_url, role').eq('id', u.id).maybeSingle();
+  const [{ data: p }, { data: partner }] = await Promise.all([
+    supabase.from('profiles').select('full_name, phone, country, avatar_url, role').eq('id', u.id).maybeSingle(),
+    supabase.from('partners').select('id').eq('owner_id', u.id).maybeSingle(),
+  ]);
   return {
     id: u.id,
     email: u.email ?? '',
@@ -44,6 +47,7 @@ async function loadUser(session: Session | null): Promise<User | null> {
     createdAt: u.created_at,
     avatarUrl: (p?.avatar_url as string) ?? undefined,
     role: (p?.role as 'customer' | 'admin') ?? 'customer',
+    isPartner: !!partner,
   };
 }
 

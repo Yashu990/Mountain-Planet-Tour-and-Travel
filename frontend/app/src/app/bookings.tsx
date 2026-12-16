@@ -15,6 +15,8 @@ import { fmtDate } from '@/components/DateField';
 import { Segmented } from '@/components/form';
 import { Card, Gutter, Kicker, PrimaryButton, Screen, SoftButton, TextButton } from '@/components/ui';
 import { BackHeader } from '@/components/BackHeader';
+import { PartnerAccountNotice } from '@/components/PartnerAccountNotice';
+import { useIsPartner } from '@/lib/partners';
 import { AirplaneTiltIcon, BedIcon, CaretRightIcon, CarIcon, CheckCircleIcon, ClockIcon, HouseLineIcon, TicketIcon, UserCircleIcon, type Icon } from '@/components/icons';
 
 const ICON: Record<BookingKind, Icon> = { hotel: BedIcon, homestay: HouseLineIcon, cab: CarIcon, flight: AirplaneTiltIcon, ticket: TicketIcon };
@@ -164,6 +166,7 @@ function TripIdeas() {
 /** Upcoming / Completed / Cancelled trips. Used as the "My Trips" tab and as a pushed screen. */
 export function MyTrips({ inTab = false }: { inTab?: boolean }) {
   const { enabled, user } = useAuth();
+  const isPartner = useIsPartner(user?.id);
   const { items, loading, reload } = useMyBookings();
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<TripTab>('upcoming');
@@ -179,6 +182,14 @@ export function MyTrips({ inTab = false }: { inTab?: boolean }) {
   }, [items, today]);
   const list = groups[tab];
 
+  if (user && isPartner) {
+    return (
+      <Screen tabs={inTab}>
+        {inTab ? null : <BackHeader />}
+        <PartnerAccountNotice />
+      </Screen>
+    );
+  }
   return (
     <Screen
       tabs={inTab}
