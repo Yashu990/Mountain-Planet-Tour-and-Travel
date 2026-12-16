@@ -42,7 +42,7 @@ export default function PartnerPage() {
   return (
     <div className="-mb-24 bg-[#F5F8FB] pb-24">
       <ExitBar label="Partner portal" account />
-      <PageBand title={partner ? partner.business_name : 'Start your partner application'} sub={partner ? statusLine(partner) : 'Step 2 of 6: tell us about your business. You can save and finish later.'} crumbs={[{ label: 'Partner portal' }]} />
+      {partner?.status !== 'approved' && <PageBand title={partner ? partner.business_name : 'Start your partner application'} sub={partner ? statusLine(partner) : 'Step 2 of 6: tell us about your business. You can save and finish later.'} crumbs={[{ label: 'Partner portal' }]} />}
       <div className={`${wrap} mt-6`}>
         {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
         {!partner && <><Progress at={1} /><StartForm onStarted={async () => { await reload(); toLanding(); }} onCancel={toLanding} /></>}

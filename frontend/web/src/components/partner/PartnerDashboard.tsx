@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Inbox, Building2, BedDouble, CalendarDays, Loader2, Check, X, Clock, Upload, Trash2, Plus, Pencil, Pause, Play, Send, ChevronLeft, ChevronRight, ExternalLink, Info } from 'lucide-react';
+import {
+  Inbox, Building2, BedDouble, CalendarDays, Loader2, Check, X, Clock, Upload, Trash2, Plus, Pencil, Pause, Play, Send, ChevronLeft, ChevronRight,
+  ExternalLink, Info, LayoutDashboard, Wallet, LogIn, Search, CircleAlert, CircleCheck, TrendingUp, Percent, MapPin,
+} from 'lucide-react';
 import {
   partnerBookings, respondToBooking, myListing, createListing, saveListing, uploadListingPhoto, submitListing, setListingPaused,
   listRooms, addRoom, updateRoom, deleteRoom, roomCalendar, setRoomDays,
@@ -10,81 +13,371 @@ import { errorText } from '../../lib/supabase';
 import { Field, Box, inputCls, npr } from './ui';
 import { Progress } from './PartnerGuide';
 
-type Tab = 'bookings' | 'listing' | 'rooms' | 'calendar';
-const TABS: { id: Tab; label: string; I: typeof Inbox }[] = [
-  { id: 'bookings', label: 'Booking requests', I: Inbox },
+/* ================================================================ shell
+   Before the listing is live: the sign-up progress bar and the setup tabs.
+   Once live (or paused): a full partner extranet — header, side menu, overview with numbers. */
+
+type Tab = 'overview' | 'bookings' | 'calendar' | 'rooms' | 'listing' | 'earnings';
+const MENU: { id: Tab; label: string; I: typeof Inbox }[] = [
+  { id: 'overview', label: 'Overview', I: LayoutDashboard },
+  { id: 'bookings', label: 'Bookings', I: Inbox },
+  { id: 'calendar', label: 'Calendar', I: CalendarDays },
+  { id: 'rooms', label: 'Rooms & rates', I: BedDouble },
+  { id: 'listing', label: 'Listing', I: Building2 },
+  { id: 'earnings', label: 'Earnings', I: Wallet },
+];
+const SETUP: { id: Tab; label: string; I: typeof Inbox }[] = [
   { id: 'listing', label: 'My listing', I: Building2 },
   { id: 'rooms', label: 'Rooms & prices', I: BedDouble },
   { id: 'calendar', label: 'Calendar', I: CalendarDays },
+  { id: 'bookings', label: 'Booking requests', I: Inbox },
 ];
 
 export default function PartnerDashboard({ partner }: { partner: Partner }) {
-  const [tab, setTab] = useState<Tab>('bookings');
-  const [listing, setListing] = useState<Listing | null | undefined>(undefined);
-  const [error, setError] = useState('');
   const canList = partner.kind === 'hotel' || partner.kind === 'homestay';
+  const [listing, setListing] = useState<Listing | null | undefined>(canList ? undefined : null);
+  const [bookings, setBookings] = useState<PartnerBooking[] | null>(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<Tab | null>(null);
 
   const reloadListing = useCallback(() => myListing(partner.id).then(setListing).catch((e) => { setError(errorText(e)); setListing(null); }), [partner.id]);
+  const reloadBookings = useCallback(() => partnerBookings().then(setBookings).catch((e) => { setError(errorText(e)); setBookings([]); }), []);
   useEffect(() => {
-    if (!canList) return;
     let alive = true;
-    myListing(partner.id).then((l) => alive && setListing(l)).catch((e) => { if (alive) { setError(errorText(e)); setListing(null); } });
+    if (canList) myListing(partner.id).then((l) => alive && setListing(l)).catch((e) => { if (alive) { setError(errorText(e)); setListing(null); } });
+    partnerBookings().then((r) => alive && setBookings(r)).catch((e) => { if (alive) { setError(errorText(e)); setBookings([]); } });
     return () => { alive = false; };
   }, [partner.id, canList]);
 
+  if (listing === undefined) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
   const live = !canList || listing?.status === 'live' || listing?.status === 'paused';
+
+  /* ---------------- setting up: progress bar + setup tabs */
+  if (!live) {
+    const t = tab ?? 'listing';
+    return (
+      <div>
+        <PartnerHead partner={partner} listing={listing} onChange={reloadListing} />
+        <Progress at={3} />
+        <nav className="mb-5 flex gap-2 overflow-x-auto pb-1" aria-label="Partner sections">
+          {SETUP.map(({ id, label, I }) => (
+            <button key={id} type="button" onClick={() => setTab(id)} aria-current={t === id ? 'page' : undefined}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${t === id ? 'bg-[#1A5FA8] text-white shadow' : 'bg-white text-ink ring-1 ring-line hover:ring-[#2A86D6]/50'}`}>
+              <I className="h-4 w-4" /> {label}
+            </button>
+          ))}
+        </nav>
+        {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
+        <Section tab={t} partner={partner} listing={listing} canList={canList} bookings={bookings} reloadListing={reloadListing} reloadBookings={reloadBookings} go={setTab} />
+      </div>
+    );
+  }
+
+  /* ---------------- live: extranet */
+  const t = tab ?? 'overview';
+  const pending = (bookings ?? []).filter((b) => b.partner_status === 'pending').length;
   return (
     <div>
-      <Progress at={live ? 5 : 3} />
-      <nav className="mb-5 flex gap-2 overflow-x-auto pb-1" aria-label="Partner sections">
-        {TABS.map(({ id, label, I }) => (
-          <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${tab === id ? 'bg-[#1A5FA8] text-white shadow' : 'bg-white text-ink ring-1 ring-line hover:ring-[#2A86D6]/50'}`}>
-            <I className="h-4 w-4" /> {label}
-          </button>
-        ))}
-      </nav>
+      <PartnerHead partner={partner} listing={listing} onChange={reloadListing} />
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
-
-      {tab === 'bookings' && <Bookings />}
-      {tab !== 'bookings' && !canList && (
-        <Box title="Listings are for hotels and homestays"><p className="text-ink-soft">Your partner account is for {partner.kind === 'cab' ? 'transport' : 'trekking'}. Our team assigns you bookings directly and you will see them under Booking requests.</p></Box>
-      )}
-      {tab !== 'bookings' && canList && listing === undefined && <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />}
-      {tab !== 'bookings' && canList && listing === null && <CreateListing partner={partner} onCreated={reloadListing} />}
-      {tab === 'listing' && listing && <ListingEditor listing={listing} onChange={reloadListing} />}
-      {tab === 'rooms' && listing && <Rooms slug={listing.slug} />}
-      {tab === 'calendar' && listing && <Calendar slug={listing.slug} />}
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav aria-label="Partner menu" className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-24 lg:flex-col lg:self-start lg:overflow-visible lg:rounded-2xl lg:bg-white lg:p-2 lg:shadow-card lg:ring-1 lg:ring-line">
+          {MENU.filter((m) => canList || m.id === 'overview' || m.id === 'bookings' || m.id === 'earnings').map(({ id, label, I }) => (
+            <button key={id} type="button" onClick={() => setTab(id)} aria-current={t === id ? 'page' : undefined}
+              className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${t === id ? 'bg-[#1A5FA8] text-white shadow' : 'bg-white text-ink ring-1 ring-line hover:bg-[#EEF6FD] lg:ring-0'}`}>
+              <I className="h-4 w-4" /> <span className="flex-1 text-left">{label}</span>
+              {id === 'bookings' && pending > 0 && <span className={`rounded-full px-1.5 text-xs font-bold ${t === id ? 'bg-white text-[#1A5FA8]' : 'bg-red-600 text-white'}`}>{pending}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          <Section tab={t} partner={partner} listing={listing} canList={canList} bookings={bookings} reloadListing={reloadListing} reloadBookings={reloadBookings} go={setTab} />
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ---------------------------------------------------------------- booking requests */
+function Section({ tab, partner, listing, canList, bookings, reloadListing, reloadBookings, go }: {
+  tab: Tab; partner: Partner; listing: Listing | null; canList: boolean; bookings: PartnerBooking[] | null;
+  reloadListing: () => void; reloadBookings: () => void; go: (t: Tab) => void;
+}) {
+  if (tab === 'overview') return <Overview partner={partner} listing={listing} bookings={bookings} onBookingDone={reloadBookings} go={go} />;
+  if (tab === 'bookings') return <Bookings rows={bookings} onDone={reloadBookings} />;
+  if (tab === 'earnings') return <Earnings partner={partner} rows={bookings} />;
+  if (!canList) return <Box title="Listings are for hotels and homestays"><p className="text-ink-soft">Your partner account is for {partner.kind === 'cab' ? 'transport' : 'trekking'}. Our team assigns you bookings directly and you will see them under Bookings.</p></Box>;
+  if (!listing) return <CreateListing partner={partner} onCreated={reloadListing} />;
+  if (tab === 'listing') return <ListingEditor listing={listing} onChange={reloadListing} />;
+  if (tab === 'rooms') return <Rooms slug={listing.slug} />;
+  return <Calendar slug={listing.slug} />;
+}
 
-function Bookings() {
-  const [rows, setRows] = useState<PartnerBooking[] | null>(null);
+/* ---------------------------------------------------------------- property header */
+
+const STATUS_PILL: Record<Listing['status'], string> = {
+  draft: 'bg-slate-100 text-slate-700', pending: 'bg-amber-100 text-amber-800', live: 'bg-emerald-100 text-emerald-800', rejected: 'bg-red-100 text-red-800', paused: 'bg-slate-200 text-slate-800',
+};
+const STATUS_NAME: Record<Listing['status'], string> = { draft: 'Draft', pending: 'In review', live: 'Live', rejected: 'Changes needed', paused: 'Paused' };
+
+function PartnerHead({ partner, listing, onChange }: { partner: Partner; listing: Listing | null; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const load = useCallback(() => partnerBookings().then(setRows).catch((e) => { setError(errorText(e)); setRows([]); }), []);
+  const pause = async (paused: boolean) => {
+    if (!listing) return;
+    setBusy(true); setError('');
+    try { await setListingPaused(listing.slug, paused); onChange(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  const cover = listing?.images?.[0];
+  return (
+    <div className="mb-6 rounded-2xl bg-white p-4 shadow-card ring-1 ring-line sm:p-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#EEF6FD] sm:h-20 sm:w-20">
+          {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <Building2 className="m-auto mt-5 h-7 w-7 text-[#1A5FA8]" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="truncate text-xl font-bold text-ink sm:text-2xl">{listing?.name || partner.business_name}</h2>
+            {listing && <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_PILL[listing.status]}`}>{listing.status === 'live' && <i className="h-1.5 w-1.5 rounded-full bg-emerald-600" />}{STATUS_NAME[listing.status]}</span>}
+          </div>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            {(listing?.city || partner.city) && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{listing?.city || partner.city}</span>}
+            <span className="capitalize">{partner.kind}</span>
+            <span className="inline-flex items-center gap-1"><Percent className="h-3.5 w-3.5" />{partner.commission_pct}% commission</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {listing?.status === 'live' && <Link to={`/book/${listing.slug}`} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-[#1A5FA8] ring-1 ring-[#1A5FA8]/40 hover:bg-[#EEF6FD]"><ExternalLink className="h-4 w-4" /> View on website</Link>}
+          {listing?.status === 'live' && <button type="button" disabled={busy} onClick={() => pause(true)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-ink ring-1 ring-line hover:bg-slate-50 disabled:opacity-60"><Pause className="h-4 w-4" /> Pause bookings</button>}
+          {listing?.status === 'paused' && <button type="button" disabled={busy} onClick={() => pause(false)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-60"><Play className="h-4 w-4" /> Resume bookings</button>}
+        </div>
+      </div>
+      {listing?.status === 'paused' && <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Your property is hidden from travellers until you resume bookings.</p>}
+      {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- numbers */
+
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (n: number) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+const isConfirmed = (b: PartnerBooking) => b.partner_status === 'accepted' && b.status !== 'cancelled';
+
+function Kpi({ label, value, sub, I, tone, onClick }: { label: string; value: ReactNode; sub?: string; I: typeof Inbox; tone: string; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className={`grid h-10 w-10 place-items-center rounded-xl ${tone}`}><I className="h-5 w-5" /></span>
+      <span className="mt-3 block text-sm font-semibold text-muted">{label}</span>
+      <span className="mt-0.5 block text-2xl font-bold text-ink">{value}</span>
+      {sub && <span className="mt-0.5 block text-xs text-muted">{sub}</span>}
+    </>
+  );
+  const cls = 'block rounded-2xl bg-white p-5 text-left shadow-card ring-1 ring-line';
+  return onClick ? <button type="button" onClick={onClick} className={`${cls} transition hover:ring-[#2A86D6]/50`}>{body}</button> : <div className={cls}>{body}</div>;
+}
+
+function useOccupancy(slug: string | undefined) {
+  const [state, setState] = useState<{ pct: number | null; strip: { name: string; days: CalendarDay[] }[] }>({ pct: null, strip: [] });
   useEffect(() => {
+    if (!slug) return;
     let alive = true;
-    partnerBookings().then((r) => alive && setRows(r)).catch((e) => { if (alive) { setError(errorText(e)); setRows([]); } });
+    (async () => {
+      const rooms = await listRooms(slug);
+      const from = day(addDays(0)), to30 = day(addDays(29));
+      const cal = await Promise.all(rooms.map((r) => roomCalendar(r.id, from, to30).then((d) => ({ name: r.name, days: d }))));
+      let booked = 0, open = 0;
+      for (const c of cal) for (const d of c.days) if (!d.closed) { booked += Math.min(d.booked, d.units); open += d.units; }
+      if (alive) setState({ pct: open ? Math.round((booked / open) * 100) : null, strip: cal.map((c) => ({ name: c.name, days: c.days.slice(0, 14) })) });
+    })().catch(() => alive && setState({ pct: null, strip: [] }));
     return () => { alive = false; };
-  }, []);
-  if (!rows) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
-  const pending = rows.filter((r) => r.partner_status === 'pending');
-  const rest = rows.filter((r) => r.partner_status !== 'pending');
+  }, [slug]);
+  return state;
+}
+
+function Overview({ partner, listing, bookings, onBookingDone, go }: { partner: Partner; listing: Listing | null; bookings: PartnerBooking[] | null; onBookingDone: () => void; go: (t: Tab) => void }) {
+  const occ = useOccupancy(listing?.slug);
+  if (!bookings) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
+  const today = day(addDays(0)), in7 = day(addDays(7));
+  const monthKey = today.slice(0, 7);
+  const pending = bookings.filter((b) => b.partner_status === 'pending');
+  const upcoming = bookings.filter((b) => isConfirmed(b) && b.start_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const arrivals7 = upcoming.filter((b) => b.start_date <= in7);
+  const month = bookings.filter((b) => isConfirmed(b) && b.start_date.slice(0, 7) === monthKey);
+  const gross = month.reduce((s, b) => s + (b.total_npr ?? 0), 0);
+  const commission = month.reduce((s, b) => s + (b.commission_npr ?? 0), 0);
+  const atProperty = month.filter((b) => b.pay_at_property).reduce((s, b) => s + (b.total_npr ?? 0), 0);
+  const health = listing ? [
+    { ok: (listing.images?.length ?? 0) >= 5, text: `${listing.images?.length ?? 0} photos`, tip: 'Listings with 5+ photos get more bookings' },
+    { ok: (listing.description?.length ?? 0) >= 150, text: 'Detailed description', tip: 'Write 150+ characters about the rooms, food and views' },
+    { ok: (listing.amenities?.length ?? 0) >= 5, text: `${listing.amenities?.length ?? 0} amenities`, tip: 'Add at least 5 amenities' },
+    { ok: !!listing.check_in_time && !!listing.check_out_time, text: 'Check-in / check-out times', tip: 'Set your check-in and check-out times' },
+    { ok: !!listing.house_rules, text: 'House rules', tip: 'Add a few house rules' },
+  ] : [];
   return (
     <div className="space-y-6">
-      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
-      <Box title={`Waiting for your reply (${pending.length})`} sub="Please accept or decline within 2 hours. Late requests are passed to our team.">
-        {pending.length === 0 ? <p className="text-muted">No new requests right now.</p> : <ul className="space-y-3">{pending.map((b) => <BookingCard key={b.id} b={b} onDone={load} />)}</ul>}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Kpi label="Needs your reply" value={pending.length} sub={pending.length ? 'Reply within 2 hours' : 'All caught up'} I={CircleAlert} tone={pending.length ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'} onClick={() => go('bookings')} />
+        <Kpi label="Arrivals, next 7 days" value={arrivals7.length} sub={`${upcoming.length} upcoming in total`} I={LogIn} tone="bg-[#EEF6FD] text-[#1A5FA8]" />
+        <Kpi label="Booked this month" value={npr(gross)} sub={`${month.length} booking(s)`} I={TrendingUp} tone="bg-violet-50 text-violet-700" onClick={() => go('earnings')} />
+        <Kpi label="Occupancy, next 30 days" value={occ.pct == null ? '–' : `${occ.pct}%`} sub="Rooms booked vs open" I={BedDouble} tone="bg-amber-50 text-amber-700" onClick={() => go('calendar')} />
+      </div>
+
+      <Box title="Action needed" sub={pending.length ? 'Accept or decline before the timer runs out. Late requests go to our team.' : undefined}>
+        {pending.length === 0 ? <p className="flex items-center gap-2 text-ink-soft"><CircleCheck className="h-5 w-5 text-emerald-600" /> No booking requests waiting. New requests appear here.</p>
+          : <ul className="space-y-3">{pending.map((b) => <BookingCard key={b.id} b={b} onDone={onBookingDone} />)}</ul>}
       </Box>
-      <Box title="Past requests">
-        {rest.length === 0 ? <p className="text-muted">Nothing here yet.</p> : <ul className="space-y-3">{rest.map((b) => <BookingCard key={b.id} b={b} onDone={load} />)}</ul>}
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Box title="Upcoming arrivals" right={<button type="button" onClick={() => go('bookings')} className="text-sm font-semibold text-[#1A5FA8] hover:underline">All bookings</button>}>
+          {upcoming.length === 0 ? <p className="text-muted">No confirmed arrivals yet.</p> : (
+            <ul className="divide-y divide-line">
+              {upcoming.slice(0, 5).map((b) => (
+                <li key={b.id} className="flex items-center gap-3 py-2.5">
+                  <span className="w-14 shrink-0 rounded-lg bg-[#EEF6FD] py-1 text-center text-[#1A5FA8]"><b className="block text-lg leading-tight">{b.start_date.slice(8)}</b><span className="text-[11px] font-semibold uppercase">{new Date(`${b.start_date}T00:00:00`).toLocaleDateString('en-GB', { month: 'short' })}</span></span>
+                  <span className="min-w-0 flex-1"><b className="block truncate text-ink">{b.guest_name}</b><span className="text-sm text-muted">{b.nights ?? '–'} night(s) · {b.rooms_count} × {b.room_name || 'room'} · {b.guests} guest(s)</span></span>
+                  <span className="text-right text-sm"><b className="block text-ink">{npr(b.total_npr)}</b><span className="text-muted">{b.pay_at_property ? 'Pay at property' : 'Paid online'}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Box>
+
+        <Box title="This month" sub={new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} right={<button type="button" onClick={() => go('earnings')} className="text-sm font-semibold text-[#1A5FA8] hover:underline">Earnings</button>}>
+          <dl className="space-y-2.5 text-sm">
+            <div className="flex justify-between"><dt className="text-muted">Booking value</dt><dd className="font-semibold text-ink">{npr(gross)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Mountain Planet commission ({partner.commission_pct}%)</dt><dd className="font-semibold text-ink">− {npr(commission)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-2.5"><dt className="font-bold text-ink">Your earnings</dt><dd className="text-lg font-bold text-emerald-700">{npr(gross - commission)}</dd></div>
+            <div className="flex justify-between text-xs"><dt className="text-muted">Of which guests pay at the property</dt><dd className="text-muted">{npr(atProperty)}</dd></div>
+          </dl>
+        </Box>
+      </div>
+
+      {occ.strip.length > 0 && (
+        <Box title="Availability, next 14 days" right={<button type="button" onClick={() => go('calendar')} className="text-sm font-semibold text-[#1A5FA8] hover:underline">Open calendar</button>}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-center text-xs">
+              <thead><tr><th className="w-40 text-left font-semibold text-muted">Room</th>{occ.strip[0].days.map((d) => <th key={d.day} className="font-semibold text-muted">{new Date(`${d.day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' })}<br />{Number(d.day.slice(8))}</th>)}</tr></thead>
+              <tbody>
+                {occ.strip.map((r) => (
+                  <tr key={r.name}>
+                    <td className="truncate pr-2 text-left text-sm font-semibold text-ink">{r.name}</td>
+                    {r.days.map((d) => {
+                      const free = d.units - d.booked;
+                      const cls = d.closed ? 'bg-red-50 text-red-700' : free <= 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-800';
+                      return <td key={d.day} className={`rounded-md py-1.5 font-semibold ${cls}`} title={d.closed ? 'Closed' : `${free} of ${d.units} free · NPR ${d.price_npr}`}>{d.closed ? '×' : free <= 0 ? 'Full' : free}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-muted">Numbers show rooms still free. × closed · Full = fully booked.</p>
+        </Box>
+      )}
+
+      {health.length > 0 && (
+        <Box title="Listing health" sub={`${health.filter((h) => h.ok).length} of ${health.length} done · complete listings get more bookings`} right={<button type="button" onClick={() => go('listing')} className="text-sm font-semibold text-[#1A5FA8] hover:underline">Edit listing</button>}>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {health.map((h) => (
+              <li key={h.text} className="flex items-start gap-2 text-sm">
+                {h.ok ? <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />}
+                <span><b className="text-ink">{h.text}</b>{!h.ok && <span className="block text-muted">{h.tip}</span>}</span>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- bookings */
+
+type Filter = 'all' | 'pending' | 'upcoming' | 'past' | 'declined';
+function Bookings({ rows, onDone }: { rows: PartnerBooking[] | null; onDone: () => void }) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const [q, setQ] = useState('');
+  if (!rows) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
+  const today = day(addDays(0));
+  const match = (b: PartnerBooking) => {
+    if (filter === 'pending' && b.partner_status !== 'pending') return false;
+    if (filter === 'upcoming' && !(isConfirmed(b) && b.end_date >= today)) return false;
+    if (filter === 'past' && !(isConfirmed(b) && b.end_date < today)) return false;
+    if (filter === 'declined' && !(b.partner_status === 'declined' || b.status === 'cancelled')) return false;
+    const s = q.trim().toLowerCase();
+    return !s || b.guest_name.toLowerCase().includes(s) || b.reference.toLowerCase().includes(s);
+  };
+  const count = (f: Filter) => rows.filter((b) => f === 'all' || (f === 'pending' ? b.partner_status === 'pending' : f === 'upcoming' ? isConfirmed(b) && b.end_date >= today : f === 'past' ? isConfirmed(b) && b.end_date < today : b.partner_status === 'declined' || b.status === 'cancelled')).length;
+  const list = rows.filter(match);
+  const FILTERS: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'pending', label: 'Needs reply' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'past', label: 'Completed' }, { id: 'declined', label: 'Declined / cancelled' }];
+  return (
+    <Box title="Bookings" sub="Accept or decline new requests within 2 hours. Guest phone and email show once you accept.">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${filter === f.id ? 'bg-[#1A5FA8] text-white ring-[#1A5FA8]' : 'bg-white text-ink ring-line'}`}>{f.label} <span className="opacity-70">{count(f.id)}</span></button>
+        ))}
+        <label className="relative ml-auto w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Guest name or reference" className={`${inputCls} mt-0 h-10 pl-9`} />
+        </label>
+      </div>
+      {list.length === 0 ? <p className="text-muted">No bookings here.</p> : <ul className="space-y-3">{list.map((b) => <BookingCard key={b.id} b={b} onDone={onDone} />)}</ul>}
+    </Box>
+  );
+}
+
+/* ---------------------------------------------------------------- earnings */
+
+function Earnings({ partner, rows }: { partner: Partner; rows: PartnerBooking[] | null }) {
+  const months = useMemo(() => {
+    const m = new Map<string, { n: number; nights: number; gross: number; commission: number; property: number }>();
+    for (const b of rows ?? []) {
+      if (!isConfirmed(b)) continue;
+      const k = b.start_date.slice(0, 7);
+      const x = m.get(k) ?? { n: 0, nights: 0, gross: 0, commission: 0, property: 0 };
+      x.n++; x.nights += b.nights ?? 0; x.gross += b.total_npr ?? 0; x.commission += b.commission_npr ?? 0; if (b.pay_at_property) x.property += b.total_npr ?? 0;
+      m.set(k, x);
+    }
+    return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [rows]);
+  if (!rows) return <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" />;
+  const total = months.reduce((s, [, x]) => ({ gross: s.gross + x.gross, commission: s.commission + x.commission }), { gross: 0, commission: 0 });
+  const label = (k: string) => new Date(`${k}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Kpi label="Total booking value" value={npr(total.gross)} I={TrendingUp} tone="bg-violet-50 text-violet-700" />
+        <Kpi label={`Commission (${partner.commission_pct}%)`} value={npr(total.commission)} I={Percent} tone="bg-amber-50 text-amber-700" />
+        <Kpi label="Your earnings" value={npr(total.gross - total.commission)} I={Wallet} tone="bg-emerald-50 text-emerald-700" />
+      </div>
+      <Box title="By month" sub="Confirmed bookings, by arrival month.">
+        {months.length === 0 ? <p className="text-muted">No confirmed bookings yet.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead><tr className="border-b border-line text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="py-2 text-right font-semibold">Bookings</th><th className="py-2 text-right font-semibold">Nights</th><th className="py-2 text-right font-semibold">Booking value</th><th className="py-2 text-right font-semibold">Commission</th><th className="py-2 text-right font-semibold">Your earnings</th></tr></thead>
+              <tbody>
+                {months.map(([k, x]) => (
+                  <tr key={k} className="border-b border-line last:border-0">
+                    <td className="py-2.5 font-semibold text-ink">{label(k)}</td>
+                    <td className="py-2.5 text-right">{x.n}</td>
+                    <td className="py-2.5 text-right">{x.nights}</td>
+                    <td className="py-2.5 text-right">{npr(x.gross)}</td>
+                    <td className="py-2.5 text-right text-muted">− {npr(x.commission)}</td>
+                    <td className="py-2.5 text-right font-bold text-emerald-700">{npr(x.gross - x.commission)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted">When guests pay at the property you collect the full amount and settle the commission with Mountain Planet. Online payments are paid out to you minus commission.</p>
       </Box>
     </div>
   );
 }
+
+/* ---------------------------------------------------------------- booking card */
 
 const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
