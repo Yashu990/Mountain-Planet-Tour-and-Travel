@@ -1,4 +1,4 @@
-// submit-enquiry — saves a "Plan a trip" request and emails the Mountain Planet team.
+// submit-enquiry — emails a "Plan a trip" request to the Mountain Planet team and a confirmation to the traveller (not stored).
 //
 // POST { name, email, phone?, country?, startDate?, travellers?, budget?, tours?: string[], message?, website? }
 //   → 200 { ok: true, id, emailed }   |   400 { error }   |   429 { error }
@@ -13,6 +13,7 @@ import { TEAM_EMAIL, sendEmail } from '../_shared/email.ts';
 import { enquiryEmails } from '../_shared/enquiryEmails.ts';
 
 const MAX_PER_HOUR = 5;
+const sentAt = new Map<string, number[]>();
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -37,10 +38,12 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
 
-  // Simple abuse guard: a handful of enquiries per email address per hour.
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count } = await admin.from('enquiries').select('id', { count: 'exact', head: true }).eq('email', email).gte('created_at', since);
-  if ((count ?? 0) >= MAX_PER_HOUR) return json({ error: 'We already have your recent requests — our team will reply soon.' }, 429);
+  // Simple abuse guard: a handful of enquiries per email address per hour (kept in memory —
+  // enquiries are not stored in the database).
+  const now = Date.now();
+  const recent = (sentAt.get(email) ?? []).filter((t) => now - t < 60 * 60 * 1000);
+  if (recent.length >= MAX_PER_HOUR) return json({ error: 'We already have your recent requests — our team will reply soon.' }, 429);
+  sentAt.set(email, [...recent, now]);
 
   // Keep only tour slugs that exist.
   const wanted = Array.isArray(body.tours) ? body.tours.filter((s): s is string => typeof s === 'string').slice(0, 20) : [];
@@ -64,17 +67,14 @@ Deno.serve(async (req) => {
     source: 'app',
   };
 
-  const { data: saved, error } = await admin.from('enquiries').insert(row).select('id').single();
-  if (error) {
-    console.error('insert enquiry failed', error);
-    return json({ error: 'Could not save your request. Please try again.' }, 500);
-  }
+  // Not stored in the database: the email to the team is the record of the enquiry.
+  const id = crypto.randomUUID();
 
-  // Email the team, then a confirmation to the traveller (both optional: need SMTP or Resend set up).
-  const mail = enquiryEmails({ name, email, phone: str(body.phone, 30), row, tourRows, id: saved.id });
+  // Email the team, then a confirmation to the traveller.
+  const mail = enquiryEmails({ name, email, phone: str(body.phone, 30), row, tourRows, id });
   const emailed = await sendEmail(TEAM_EMAIL, mail.team.subject, mail.team.html, email);
-  if (emailed) await admin.from('enquiries').update({ emailed: true }).eq('id', saved.id);
+  if (!emailed) return json({ error: 'Could not send your request. Please try again or message us on WhatsApp.' }, 502);
   await sendEmail(email, mail.guest.subject, mail.guest.html, TEAM_EMAIL);
 
-  return json({ ok: true, id: saved.id, emailed });
+  return json({ ok: true, id, emailed });
 });

@@ -49,7 +49,7 @@ export function enquiryEmails(i: EnquiryEmailInput) {
     rows: details,
     columns: [
       { label: 'TRAVELLER', lines: [name, email, phone || 'No phone given'] },
-      { label: 'ENQUIRY', lines: [`Ref ${id.slice(0, 8).toUpperCase()}`, `Received ${received} (Nepal time)`, 'Saved in Supabase › enquiries'] },
+      { label: 'ENQUIRY', lines: [`Ref ${id.slice(0, 8).toUpperCase()}`, `Received ${received} (Nepal time)`, 'Not stored: this email is the record'] },
     ],
     ...(rest ? { note: { label: 'THEIR MESSAGE', text: rest } } : {}),
     footerLine: 'Sent automatically by your website. Press Reply to answer the traveller directly.',
