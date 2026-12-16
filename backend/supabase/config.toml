@@ -479,3 +479,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/planet-ai/deno.json"
 entrypoint = "./functions/planet-ai/index.ts"
+
+[functions.partner-status-email]
+enabled = true
+verify_jwt = false
+import_map = "./functions/partner-status-email/deno.json"
+entrypoint = "./functions/partner-status-email/index.ts"

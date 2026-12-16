@@ -193,6 +193,8 @@ export async function reviewPartner(id: string, decision: 'approved' | 'rejected
   if (!supabase) return;
   const { error } = await supabase.rpc('review_partner', { partner_id: id, decision, note: note ?? null });
   if (error) throw new Error(friendly(error.message));
+  // Email + push the partner what happens next (best effort — the decision is already saved).
+  await supabase.functions.invoke('partner-status-email', { body: { kind: 'partner', id } }).catch(() => undefined);
 }
 
 /** True when the signed-in account is a hotel / homestay partner (they are kept out of the customer area). */

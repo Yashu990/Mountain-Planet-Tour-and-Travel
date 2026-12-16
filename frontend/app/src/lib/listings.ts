@@ -171,4 +171,6 @@ export async function reviewListing(slug: string, decision: 'live' | 'rejected' 
   if (!supabase) return;
   const { error } = await supabase.rpc('review_listing', { stay: slug, decision, note: note ?? null });
   if (error) throw new Error(friendly(error.message));
+  // Email + push the partner (best effort — the decision is already saved).
+  await supabase.functions.invoke('partner-status-email', { body: { kind: 'listing', slug } }).catch(() => undefined);
 }

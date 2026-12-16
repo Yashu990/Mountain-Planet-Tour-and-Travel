@@ -49,6 +49,8 @@ export async function partnerDocs(partnerId: string): Promise<PartnerDoc[]> {
 export async function reviewPartner(id: string, decision: 'approved' | 'rejected' | 'suspended', note?: string) {
   const { error } = await sb().rpc('review_partner', { partner_id: id, decision, note: note?.trim() || null });
   if (error) throw error;
+  // Email + push the partner what happens next (best effort — the decision is already saved).
+  await sb().functions.invoke('partner-status-email', { body: { kind: 'partner', id } }).catch(() => undefined);
 }
 
 /* ---------------------------------------------------------------- listings */
@@ -72,6 +74,7 @@ export async function listingRooms(slug: string): Promise<Room[]> {
 export async function reviewListing(slug: string, decision: 'live' | 'rejected' | 'paused', note?: string) {
   const { error } = await sb().rpc('review_listing', { stay: slug, decision, note: note?.trim() || null });
   if (error) throw error;
+  await sb().functions.invoke('partner-status-email', { body: { kind: 'listing', slug } }).catch(() => undefined);
 }
 
 /* ---------------------------------------------------------------- bookings */
