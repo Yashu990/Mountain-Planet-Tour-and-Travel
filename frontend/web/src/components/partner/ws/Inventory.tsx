@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Building2, CircleCheck, BedDouble, Ban, Plus, Search, Trash2 } from 'lucide-react';
-import { addRoom, deleteRoom, updateRoom, type RoomInput } from '../../../lib/partner';
+import { Building2, CircleCheck, BedDouble, Ban, Plus, Search, Trash2, ImagePlus, Loader2 } from 'lucide-react';
+import { addRoom, deleteRoom, updateRoom, uploadListingPhoto, type RoomInput } from '../../../lib/partner';
 import { errorText } from '../../../lib/supabase';
 import { useWs } from './data';
 import { Bar, Btn, Card, Drawer, Empty, Field, Kpi, KpiRow, PageHeader, Pill, Select, Td, Th, inputCls, money, shift, today } from './kit';
@@ -74,11 +74,23 @@ function RoomDrawer({ edit, onClose }: { edit: { id?: string; r: RoomInput } | n
   const { listing, rooms, reloadRooms, reloadListing } = useWs();
   const [r, setR] = useState<RoomInput | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const cur = r ?? edit?.r ?? null;
   if (!edit || !cur) return null;
   const set = <K extends keyof RoomInput>(k: K, v: RoomInput[K]) => setR({ ...cur, [k]: v });
   const close = () => { setR(null); setError(''); onClose(); };
+  const addPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, 10 - cur.images.length);
+    e.target.value = '';
+    if (!files.length) return;
+    setUploading(true); setError('');
+    try {
+      const urls: string[] = [];
+      for (const f of files) urls.push(await uploadListingPhoto(f));
+      setR({ ...cur, images: [...cur.images, ...urls].slice(0, 10) });
+    } catch (x) { setError(errorText(x)); } finally { setUploading(false); }
+  };
   const save = async () => {
     if (cur.name.trim().length < 2) return setError('Please give the room a name.');
     if (cur.price_npr < 100) return setError('Price must be at least NPR 100.');
@@ -104,6 +116,28 @@ function RoomDrawer({ edit, onClose }: { edit: { id?: string; r: RoomInput } | n
         <Field label="Base rate per night (NPR)"><input type="number" min={100} className={inputCls} value={cur.price_npr} onChange={(e) => set('price_npr', Number(e.target.value))} /></Field>
         <Field label="Rooms of this type"><input type="number" min={1} max={500} className={inputCls} value={cur.units} onChange={(e) => set('units', Number(e.target.value))} /></Field>
         <label className="flex items-center gap-2 text-sm font-medium text-ink sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-[#2563EB]" checked={cur.breakfast_included} onChange={(e) => set('breakfast_included', e.target.checked)} /> Breakfast included</label>
+        <div className="sm:col-span-2">
+          <span className="mb-1.5 block text-[13.5px] font-medium text-ink-soft">Room photos ({cur.images.length}/10) · the first photo is the main one</span>
+          <div className="grid grid-cols-3 gap-2.5">
+            {cur.images.map((src, i) => (
+              <div key={src} className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#EEF2F7]">
+                <img src={src} alt="" className="h-full w-full object-cover" />
+                {i === 0 && <span className="absolute left-1.5 top-1.5 rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-ink">Main</span>}
+                <span className="absolute inset-x-1.5 bottom-1.5 flex justify-end gap-1 opacity-0 transition group-hover:opacity-100">
+                  {i > 0 && <button type="button" onClick={() => set('images', [src, ...cur.images.filter((_, k) => k !== i)])} className="rounded bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-ink">Make main</button>}
+                  <button type="button" onClick={() => set('images', cur.images.filter((_, k) => k !== i))} aria-label="Remove photo" className="rounded bg-white/95 p-1 text-red-700"><Trash2 className="h-3 w-3" /></button>
+                </span>
+              </div>
+            ))}
+            {cur.images.length < 10 && (
+              <label className={`grid aspect-[4/3] cursor-pointer place-items-center rounded-lg border-2 border-dashed border-line text-center text-xs font-semibold text-ink-soft hover:border-[#2563EB] hover:text-[#2563EB] ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
+                <span className="flex flex-col items-center gap-1">{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}{uploading ? 'Uploading…' : 'Add photos'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={addPhotos} disabled={uploading} />
+              </label>
+            )}
+          </div>
+          <span className="mt-1.5 block text-xs text-muted">JPG, PNG or WebP, up to 5 MB each. Photos are saved with the room when you press Save.</span>
+        </div>
         <Field label="Description (optional)" wide><textarea rows={3} className={`${inputCls} h-auto py-2`} value={cur.description ?? ''} onChange={(e) => set('description', e.target.value)} maxLength={1000} /></Field>
         <div className="sm:col-span-2"><span className="mb-1.5 block text-[13.5px] font-medium text-ink-soft">Room amenities</span><div className="flex flex-wrap gap-2">{ROOM_AMENITIES.map((a) => { const on = cur.amenities.includes(a); return <button key={a} type="button" onClick={() => set('amenities', on ? cur.amenities.filter((x) => x !== a) : [...cur.amenities, a])} className={`rounded-full px-3 py-1.5 text-sm ring-1 ${on ? 'bg-[#2563EB] text-white ring-[#2563EB]' : 'bg-white text-ink ring-line'}`}>{a}</button>; })}</div></div>
       </div>
