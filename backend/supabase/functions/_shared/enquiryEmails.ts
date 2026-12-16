@@ -1,5 +1,5 @@
 // The two emails sent for each trip enquiry: one to the Mountain Planet team, one to the traveller.
-import { SITE, WHATSAPP, renderEmail, splitMessage } from './emailTemplate.ts';
+import { COMPANY_EMAIL, SITE, WHATSAPP, WHATSAPP_DISPLAY, renderEmail, splitMessage } from './emailTemplate.ts';
 
 export interface EnquiryEmailInput {
   name: string;
@@ -43,10 +43,10 @@ export function enquiryEmails(i: EnquiryEmailInput) {
     intro: 'A traveller just asked for a trip plan on the website. A reply within a few hours gives the best chance of a booking.',
     buttons: [
       { label: `Reply to ${first}`, href: `mailto:${email}?subject=${encodeURIComponent(`Your Nepal trip plan: ${tripName}`)}` },
-      ...(digits.length >= 7 ? [{ label: 'WhatsApp', href: `https://wa.me/${digits}`, tone: 'whatsapp' as const }] : []),
+      ...(digits.length >= 7 ? [{ label: 'WhatsApp', href: `https://wa.me/${digits}`, tone: 'whatsapp' as const }, { label: 'Call', href: `tel:+${digits}`, tone: 'plain' as const }] : []),
     ],
+    rows: [['Customer name', name], ['Phone / WhatsApp', phone || 'Not given'], ['Email', email], ...details],
     callout,
-    rows: details,
     columns: [
       { label: 'TRAVELLER', lines: [name, email, phone || 'No phone given'] },
       { label: 'ENQUIRY', lines: [`Ref ${id.slice(0, 8).toUpperCase()}`, `Received ${received} (Nepal time)`, 'Not stored: this email is the record'] },
@@ -69,13 +69,13 @@ export function enquiryEmails(i: EnquiryEmailInput) {
       { done: false, text: 'You change anything you like, then confirm when you are happy' },
     ],
     callout,
-    rows: details,
+    rows: [['Your name', name], ['Your phone', phone || 'Not given'], ['Your email', email], ...details],
     faq: [
       { q: 'Does the plan cost anything?', a: 'No. Your plan and price are free, and nothing is charged until you confirm.' },
       { q: 'Can I change the trip?', a: 'Yes. Dates, days, hotels and pace can all be changed. Just reply to this email and tell us.' },
       { q: 'Who will I talk to?', a: 'Our own team in Kathmandu, the same people who arrange your guides, hotels and transport.' },
     ],
-    highlight: { html: `In a hurry? <a href="https://wa.me/${WHATSAPP}" style="color:#8A3A0B;font-weight:bold">Message us on WhatsApp</a>, the quickest way to reach us.` },
+    highlight: { html: `Questions? Call or WhatsApp <a href="https://wa.me/${WHATSAPP}" style="color:#8A3A0B;font-weight:bold">${WHATSAPP_DISPLAY}</a> or email <a href="mailto:${COMPANY_EMAIL}" style="color:#8A3A0B;font-weight:bold">${COMPANY_EMAIL}</a>.` },
     footerLine: 'Just reply to this email: it goes straight to our team.',
   });
 
