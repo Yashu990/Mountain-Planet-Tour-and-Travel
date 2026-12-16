@@ -1,11 +1,11 @@
 // Staff: review a partner listing — photos, details, rooms & prices — then approve, send back or hide.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { colors, radius, space, type } from '@/theme';
 import { useAuth } from '@/lib/auth';
-import { getListingForStaff, LISTING_STATUS, reviewListing, type Listing } from '@/lib/listings';
+import { deleteListing, getListingForStaff, LISTING_STATUS, reviewListing, type Listing } from '@/lib/listings';
 import { useCurrency } from '@/lib/currency';
 import type { StayRoom } from '@/data/stays';
 import { Callout, Card, Field, Gutter, Kicker, PrimaryButton, Screen, SoftButton, TagChip } from '@/components/ui';
@@ -55,6 +55,27 @@ export default function StaffListingDetail() {
             router.back();
           } catch (e) {
             Alert.alert('Could not save', e instanceof Error ? e.message : '');
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  const remove = () => {
+    Alert.alert(`Delete ${l.name}?`, 'This permanently removes the property, its rooms, photos list, calendar and reviews from the website and app. Past bookings are kept. This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete permanently',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteListing(l.slug);
+            router.back();
+          } catch (e) {
+            Alert.alert('Could not delete', e instanceof Error ? e.message : '');
           } finally {
             setBusy(false);
           }
@@ -113,10 +134,15 @@ export default function StaffListingDetail() {
             <SoftButton label="Send back for changes" onPress={() => decide('rejected')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
           </>
         ) : l.status === 'live' ? (
-          <SoftButton label="Hide from the app" onPress={() => decide('paused')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
+          <SoftButton label="Delist (hide from website & app)" onPress={() => decide('paused')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
+        ) : l.status === 'paused' ? (
+          <PrimaryButton label={busy ? 'Saving…' : 'Make live again'} onPress={() => decide('live')} disabled={busy} />
         ) : (
           <Callout icon={InfoIcon}>{l.status === 'draft' ? 'The partner hasn’t sent this listing yet.' : `Status: ${LISTING_STATUS[l.status]}.`}</Callout>
         )}
+        <Pressable onPress={remove} disabled={busy} accessibilityRole="button" style={{ marginTop: space.md, paddingVertical: 14, borderRadius: 999, borderWidth: 1.5, borderColor: colors.destructive, alignItems: 'center' }}>
+          <Text style={[type.labelMd, { color: colors.destructive }]}>Delete property permanently</Text>
+        </Pressable>
       </Gutter>
     </Screen>
   );

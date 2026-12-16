@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, FileText, ExternalLink, Check, X, Pause, Play } from 'lucide-react';
-import { adminPartners, partnerDocs, reviewPartner, adminListings, listingRooms, reviewListing, type AdminPartner, type AdminListing } from '../../lib/admin';
+import { ChevronDown, FileText, ExternalLink, Check, X, Pause, Play, Trash2 } from 'lucide-react';
+import { adminPartners, partnerDocs, reviewPartner, adminListings, listingRooms, reviewListing, deleteListing, type AdminPartner, type AdminListing } from '../../lib/admin';
 import { docLink, DOC_LABELS, type PartnerDoc, type Room } from '../../lib/partner';
 import { errorText } from '../../lib/supabase';
 import { useList, Filters, Panel, Badge, Row, btn, when } from './ui';
@@ -125,8 +125,15 @@ function ListingDetail({ l, onDone }: { l: AdminListing; onDone: () => void }) {
   const actions = [
     ...(l.status === 'pending' || l.status === 'rejected' || l.status === 'paused' ? [{ id: 'live', label: l.status === 'paused' ? 'Make live again' : 'Approve and make live', tone: 'ok' as const, I: l.status === 'paused' ? Play : Check }] : []),
     ...(l.status === 'pending' ? [{ id: 'rejected', label: 'Ask for changes', tone: 'danger' as const, needsNote: true, I: X }] : []),
-    ...(l.status === 'live' ? [{ id: 'paused', label: 'Hide (pause)', tone: 'danger' as const, I: Pause }] : []),
+    ...(l.status === 'live' ? [{ id: 'paused', label: 'Delist (hide from website & app)', tone: 'danger' as const, I: Pause }] : []),
   ];
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState('');
+  const remove = async () => {
+    if (!window.confirm(`Delete "${l.name}" permanently?\n\nThis removes the property, its rooms, calendar and reviews from the website and app. Past bookings are kept. This cannot be undone.`)) return;
+    setDelBusy(true); setDelError('');
+    try { await deleteListing(l.slug); onDone(); } catch (e) { setDelError(errorText(e)); } finally { setDelBusy(false); }
+  };
   return (
     <div className="mt-3 rounded-xl bg-[#F8FAFC] p-4 ring-1 ring-line">
       {l.images.length > 0 && (
@@ -156,6 +163,10 @@ function ListingDetail({ l, onDone }: { l: AdminListing; onDone: () => void }) {
       )}
       {l.status === 'live' && <a href={`/book/${l.slug}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#1A5FA8] underline">Open public page <ExternalLink className="h-3.5 w-3.5" /></a>}
       <Decide actions={actions} onDecide={async (id, note) => { await reviewListing(l.slug, id as 'live', note); onDone(); }} />
+      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-dashed border-line pt-4">
+        <button type="button" disabled={delBusy} onClick={remove} className="inline-flex items-center gap-1.5 rounded-full border-2 border-red-600 px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 className="h-4 w-4" /> {delBusy ? 'Deleting…' : 'Delete property permanently'}</button>
+        {delError && <p role="alert" className="text-sm font-semibold text-red-700">{delError}</p>}
+      </div>
     </div>
   );
 }

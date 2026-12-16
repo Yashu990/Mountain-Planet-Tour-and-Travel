@@ -167,6 +167,13 @@ export async function getListingForStaff(slug: string): Promise<{ listing: Listi
   return { listing: data as Listing, rooms: (r as StayRoom[]) ?? [] };
 }
 
+/** Staff: permanently delete a partner listing (refused while it has upcoming bookings). */
+export async function deleteListing(slug: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.rpc('admin_delete_listing', { stay: slug });
+  if (error) throw new Error(friendly(error.message));
+}
+
 export async function reviewListing(slug: string, decision: 'live' | 'rejected' | 'paused', note?: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.rpc('review_listing', { stay: slug, decision, note: note ?? null });

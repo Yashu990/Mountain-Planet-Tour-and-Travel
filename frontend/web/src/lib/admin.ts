@@ -77,6 +77,12 @@ export async function reviewListing(slug: string, decision: 'live' | 'rejected' 
   await sb().functions.invoke('partner-status-email', { body: { kind: 'listing', slug } }).catch(() => undefined);
 }
 
+/** Permanently delete a partner listing (refused while it has upcoming bookings). */
+export async function deleteListing(slug: string) {
+  const { error } = await sb().rpc('admin_delete_listing', { stay: slug });
+  if (error) throw error;
+}
+
 /* ---------------------------------------------------------------- bookings */
 
 export const BOOKING_STATUSES = ['requested', 'quoted', 'accepted', 'paid', 'confirmed', 'cancelled', 'completed'] as const;
