@@ -1,4 +1,4 @@
-// Partner: month calendar for one room type — price per night, booked / total, closed days.
+// Partner: month calendar per room type (chips to switch room; defaults to the first) — price per night, booked / total, closed days.
 // Tap days to select them, then close, open, set a special price or go back to the normal price.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,8 +9,10 @@ import { rupees } from '@/lib/currency';
 import { fetchRoomCalendar, setRoomDays, type CalendarDay } from '@/lib/partnerBookings';
 import { useStore } from '@/lib/store';
 import { useLayoutWidth } from '@/lib/layout';
-import { Callout, Field, Gutter, Kicker, PrimaryButton, Screen, SoftButton, TextButton } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
+import { Callout, Field, PrimaryButton, SoftButton, TextButton } from '@/components/ui';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Chips } from '@/components/partnerKit';
+import { usePartnerWs } from '@/lib/partnerWs';
 import { CaretLeftIcon, CaretRightIcon, InfoIcon } from '@/components/icons';
 import type { StayRoom } from '@/data/stays';
 
@@ -19,7 +21,10 @@ const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ?
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function RoomCalendar() {
-  const { room: roomId } = useLocalSearchParams<{ room: string }>();
+  const params = useLocalSearchParams<{ room?: string }>();
+  const { rooms } = usePartnerWs();
+  const [picked, setPicked] = useState<string | undefined>(params.room);
+  const roomId = picked ?? rooms[0]?.id;
   const { toast } = useStore();
   const width = useLayoutWidth();
   const [room, setRoom] = useState<StayRoom | null>(null);
@@ -52,7 +57,7 @@ export default function RoomCalendar() {
   }, [load]);
 
   const today = iso(new Date());
-  const cell = Math.floor((width - space.gutter * 2 - 6 * 4) / 7);
+  const cell = Math.floor((width - 32 - 6 * 4) / 7);
   const lead = (month.getDay() + 6) % 7; // Monday-first offset
   const grid = useMemo(() => [...Array(lead).fill(null), ...(days ?? [])] as (CalendarDay | null)[], [days, lead]);
 
@@ -80,15 +85,19 @@ export default function RoomCalendar() {
   const thisMonth = month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth();
 
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter style={{ marginTop: space.md }}>
-        <Kicker style={{ color: colors.primary }}>Prices & availability</Kicker>
-        <Text style={[type.displayMd, { marginTop: 6 }]}>{room?.name ?? 'Room'}</Text>
+    <PartnerScreen title="Availability calendar" tab="menu" back>
+      {rooms.length > 1 ? (
+        <View style={{ marginBottom: space.md }}>
+          <Chips value={roomId ?? ''} onChange={(id) => { setSelected([]); setDays(null); setPicked(id); }} items={rooms.map((r) => ({ id: r.id, label: r.name }))} />
+        </View>
+      ) : null}
+      {rooms.length === 0 && !params.room ? <Text style={[type.bodyMd, { color: colors.onSurfaceVariant }]}>Add a room type first (Menu → Room inventory).</Text> : null}
+      <View>
+        <Text style={type.displayMd}>{room?.name ?? 'Room'}</Text>
         {room ? <Text style={[type.bodyMd, { color: colors.onSurfaceVariant, marginTop: 4 }]}>Normal price {rupees(room.price_npr)} a night · {room.units} {room.units === 1 ? 'room' : 'rooms'}</Text> : null}
-      </Gutter>
+      </View>
 
-      <Gutter style={{ marginTop: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ marginTop: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable disabled={thisMonth} onPress={() => { setSelected([]); setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1)); }} hitSlop={10} accessibilityLabel="Previous month" style={{ opacity: thisMonth ? 0.3 : 1 }}>
           <CaretLeftIcon size={22} color={colors.onSurface} />
         </Pressable>
@@ -96,9 +105,9 @@ export default function RoomCalendar() {
         <Pressable onPress={() => { setSelected([]); setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1)); }} hitSlop={10} accessibilityLabel="Next month">
           <CaretRightIcon size={22} color={colors.onSurface} />
         </Pressable>
-      </Gutter>
+      </View>
 
-      <Gutter style={{ marginTop: space.md }}>
+      <View style={{ marginTop: space.md }}>
         <View style={{ flexDirection: 'row', gap: 4, marginBottom: 6 }}>
           {WEEK.map((w) => <Text key={w} style={[type.labelSm, { width: cell, textAlign: 'center', color: colors.onSurfaceVariant }]}>{w}</Text>)}
         </View>
@@ -142,9 +151,9 @@ export default function RoomCalendar() {
         <Text style={[type.bodySm, { color: colors.onSurfaceVariant, marginTop: space.sm }]}>
           Each day shows the price (bold = special price) and rooms booked / total. Tap days to change them.
         </Text>
-      </Gutter>
+      </View>
 
-      <Gutter style={{ marginTop: space.lg, gap: space.md }}>
+      <View style={{ marginTop: space.lg, gap: space.md }}>
         {error ? <Callout icon={InfoIcon}>{error}</Callout> : null}
         {selected.length ? (
           <View style={{ gap: space.md, backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: space.card }}>
@@ -167,13 +176,13 @@ export default function RoomCalendar() {
         ) : (
           <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>Tip: close days when you’re full from other bookings, and raise prices for festivals like Dashain and Tihar.</Text>
         )}
-      </Gutter>
-    </Screen>
+      </View>
+    </PartnerScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  cell: { borderRadius: radius.md, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  cell: { borderRadius: radius.md, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 1 },
   closed: { backgroundColor: colors.destructiveSoft },
   full: { backgroundColor: colors.primarySoft },
   selected: { backgroundColor: colors.secondary },
