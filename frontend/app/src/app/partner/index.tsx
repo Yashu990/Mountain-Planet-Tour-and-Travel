@@ -13,6 +13,7 @@ import { rupees } from '@/lib/currency';
 import { COMMISSION_PCT, KIND_LABEL, STATUS_TEXT, useMyPartner, type Partner } from '@/lib/partners';
 import { Callout, Card, Gutter, Kicker, PrimaryButton, Screen, Section, SoftButton, TextButton } from '@/components/ui';
 import { BackHeader } from '@/components/BackHeader';
+import LiveDashboard from '@/components/PartnerDashboard';
 import {
   BedIcon,
   CalendarBlankIcon,
@@ -105,7 +106,7 @@ export default function PartnerHome({ inTab = false }: { inTab?: boolean }) {
     <Screen tabs={inTab}>
       {inTab ? null : <BackHeader />}
       <Gutter style={{ marginTop: space.md }}>
-        <Kicker style={{ color: colors.primary }}>Partner</Kicker>
+        <Kicker style={{ color: colors.primary }}>{partner?.status === 'approved' ? 'Partner dashboard' : 'Partner'}</Kicker>
         <Text style={[type.displayLg, { marginTop: 8 }]}>{partner?.business_name || 'Your partner account'}</Text>
         <Text style={[type.bodyMd, { color: colors.onSurfaceVariant, marginTop: 6 }]}>{user.email}</Text>
       </Gutter>
@@ -212,6 +213,10 @@ function ListingCard({ partner }: { partner: Partner }) {
   );
 }
 
+/* ================================================================ partner dashboard
+   Before the listing is live: setup view (numbers + listing card).
+   Once live (or paused): the full partner dashboard, same as the website partner portal. */
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card style={{ flex: 1, minWidth: 140, gap: 4 }}>
@@ -222,12 +227,22 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function Dashboard({ partner }: { partner: Partner }) {
+  const { listing } = useMyListing(partner.id);
   const [rows, setRows] = useState<PartnerBooking[] | null>(null);
   useFocusEffect(
     useCallback(() => {
       fetchPartnerBookings().then(setRows).catch(() => setRows([]));
     }, []),
   );
+  const canList = partner.kind === 'hotel' || partner.kind === 'homestay';
+  const live = listing && (listing.status === 'live' || listing.status === 'paused');
+  if (canList && live) {
+    return (
+      <Gutter style={{ marginTop: space.md }}>
+        <LiveDashboard />
+      </Gutter>
+    );
+  }
   const today = new Date().toISOString().slice(0, 10);
   const pending = rows?.filter((b) => b.partner_status === 'pending' && b.status === 'requested').length;
   const upcoming = rows?.filter((b) => b.partner_status === 'accepted' && b.status !== 'cancelled' && b.end_date >= today).length;
@@ -244,24 +259,18 @@ function Dashboard({ partner }: { partner: Partner }) {
             <Stat label="Upcoming stays" value={upcoming == null ? '…' : String(upcoming)} />
             <Stat label="Commission" value={`${partner.commission_pct}%`} />
           </View>
-        </Gutter>
-      </Section>
-      <Section>
-        <Gutter>
           <Pressable onPress={() => router.push('/partner/bookings')} accessibilityRole="button" accessibilityLabel="Bookings">
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: pending ? 2 : 0, borderColor: colors.primary }}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <ReceiptIcon size={26} color={colors.secondary} weight="duotone" />
               <View style={{ flex: 1 }}>
                 <Text style={type.headlineSm}>Bookings</Text>
-                <Text style={[type.bodySm, { color: pending ? colors.primary : colors.onSurfaceVariant }]}>
-                  {pending ? `${pending} waiting for your answer — reply within 2 hours` : 'Requests, upcoming guests and earnings'}
-                </Text>
+                <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>Requests, upcoming guests and earnings</Text>
               </View>
             </Card>
           </Pressable>
         </Gutter>
       </Section>
-      <ListingCard partner={partner} />
+      {canList ? <ListingCard partner={partner} /> : null}
     </>
   );
 }
