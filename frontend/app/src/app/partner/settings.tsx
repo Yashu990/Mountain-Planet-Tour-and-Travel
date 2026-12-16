@@ -3,14 +3,13 @@
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { usePartnerWs } from '@/lib/partnerWs';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Bar, Btn, PageTitle, Panel, Pill, Row, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Bar, Btn, Panel, Pill, Row, k } from '@/components/partnerKit';
 import { CheckCircleIcon, CircleIcon, PencilSimpleIcon } from '@/components/icons';
 
 export default function PartnerSettings() {
   const { partner, listing, rooms } = usePartnerWs();
-  if (!partner || !listing) return <Screen><BackHeader /></Screen>;
+  if (!partner || !listing) return <PartnerScreen title="Property Settings" tab="menu" back>{null}</PartnerScreen>;
   const checks = [
     { ok: !!listing.address && !!listing.city, text: 'Property details & address' },
     { ok: listing.images.length >= 5, text: `${listing.images.length} photos (5+ recommended)` },
@@ -22,10 +21,8 @@ export default function PartnerSettings() {
   const done = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100);
   const table = (rows: [string, string | null | undefined][]) => rows.map(([a, v], i) => <Row key={a} first={i === 0}><Text style={[k.meta, { flex: 1 }]}>{a}</Text><Text style={[k.rowTitle, { flexShrink: 1, textAlign: 'right' }]}>{v || '—'}</Text></Row>);
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Property Settings" sub="Your listing, policies and verified business details." />
+    <PartnerScreen title="Property Settings" tab="menu" back>
+        <Text style={[k.meta, { marginBottom: 12 }]}>Your listing, policies and verified business details.</Text>
         <Panel title={`Profile completion · ${done}%`}>
           <Bar value={done} />
           <View style={{ marginTop: 10, gap: 8 }}>{checks.map((c) => <View key={c.text} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{c.ok ? <CheckCircleIcon size={18} color="#16A34A" weight="fill" /> : <CircleIcon size={18} color="#CBD5E1" />}<Text style={k.meta}>{c.text}</Text></View>)}</View>
@@ -43,7 +40,6 @@ export default function PartnerSettings() {
           <Btn label="Request a change" onPress={() => router.push('/partner/support')} style={{ marginTop: 12 }} />
           <Text style={[k.meta, { marginTop: 8 }]}>Business, bank and legal details were verified when you joined; our team checks changes before they go live.</Text>
         </Panel>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

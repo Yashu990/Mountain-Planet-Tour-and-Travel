@@ -1,113 +1,142 @@
-// Partner: Rates & availability — week grid of room types × days (free rooms, price, closed), tap cells then
-// close / open / set a price. Bulk update applies a change to a whole date range and chosen weekdays.
+// Partner app: Rates & availability — week day strip, per-room rate & allotment cards for the chosen day
+// (tap to change price / close), and Bulk update for whole date ranges and chosen weekdays.
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts } from '@/theme';
 import { setRoomDays } from '@/lib/partnerBookings';
-import { usePartnerWs, at, fmt, npr, pct, shift, today } from '@/lib/partnerWs';
+import { usePartnerWs, at, fmt, npr, shift, today } from '@/lib/partnerWs';
 import { useStore } from '@/lib/store';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { BLUE, Btn, Kpi, KpiGrid, PageTitle, Panel, Tabs, k } from '@/components/partnerKit';
-import { CaretLeftIcon, CaretRightIcon, CurrencyCircleDollarIcon, LockIcon, RecordIcon, TagIcon } from '@/components/icons';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Btn, Panel, k } from '@/components/partnerKit';
+import { CaretLeftIcon, CaretRightIcon, PencilSimpleIcon } from '@/components/icons';
 
 const monday = (s: string) => shift(s, -((at(s).getDay() + 6) % 7));
 const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+type Change = { closed?: boolean; price?: number; resetPrice?: boolean };
 
 export default function PartnerRates() {
   const { rooms, cal, refreshCal, refreshListing } = usePartnerWs();
   const { toast } = useStore();
   const t = today();
   const [start, setStart] = useState(() => monday(t));
-  const [sel, setSel] = useState<{ room: string; day: string }[]>([]);
+  const [day, setDay] = useState(t);
+  const [edit, setEdit] = useState<string | null>(null);
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<'grid' | 'bulk'>('grid');
+  const [bulk, setBulk] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const days = Array.from({ length: 7 }, (_, i) => shift(start, i));
   const byRoom = useMemo(() => new Map([...cal.entries()].map(([id, d]) => [id, new Map(d.map((x) => [x.day, x]))])), [cal]);
-  const totalUnits = rooms.reduce((s, r) => s + r.units, 0);
-  const free = rooms.reduce((s, r) => { const d = byRoom.get(r.id)?.get(t); return s + (d ? (d.closed ? 0 : Math.max(0, d.units - d.booked)) : r.units); }, 0);
-  const avg = (from: string) => { let sum = 0, n = 0; for (const r of rooms) for (let i = 0; i < 7; i++) { const d = byRoom.get(r.id)?.get(shift(from, i)); if (d && !d.closed) { sum += d.price_npr; n++; } } return n ? sum / n : 0; };
-  const cells = rooms.flatMap((r) => days.map((d) => byRoom.get(r.id)?.get(d))).filter(Boolean);
-  const isSel = (room: string, day: string) => sel.some((x) => x.room === room && x.day === day);
-  const toggle = (room: string, day: string) => { if (day < t) return; setSel((s) => (isSel(room, day) ? s.filter((x) => !(x.room === room && x.day === day)) : [...s, { room, day }])); };
 
-  const apply = async (change: { closed?: boolean; price?: number; resetPrice?: boolean }, list = sel) => {
+  const apply = async (change: Change, list: { room: string; day: string }[]) => {
     if (!list.length) return;
     setBusy(true);
     try {
       const groups = new Map<string, string[]>();
       for (const c of list) groups.set(c.room, [...(groups.get(c.room) ?? []), c.day]);
       for (const [room, ds] of groups) await setRoomDays(room, ds, change);
-      setSel([]); setPrice(''); await Promise.all([refreshCal(), refreshListing()]);
+      setEdit(null); setPrice(''); await Promise.all([refreshCal(), refreshListing()]);
       toast('Updated — live on the website and app');
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not update'); } finally { setBusy(false); }
   };
+  const goWeek = (n: number) => { const ns = shift(start, n * 7); setStart(ns); setDay(ns < t ? t : ns); setEdit(null); };
+
+  if (bulk) {
+    return (
+      <PartnerScreen title="Bulk update" tab="rates" right={<Pressable onPress={() => setBulk(false)} hitSlop={8}><Text style={st.link}>Done</Text></Pressable>}>
+        <Bulk rooms={rooms.map((r) => ({ id: r.id, name: r.name }))} busy={busy} apply={async (c, l) => { await apply(c, l); setBulk(false); }} />
+      </PartnerScreen>
+    );
+  }
 
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Rates & Availability" sub="Daily prices and rooms for every room type." />
-        <KpiGrid>
-          <Kpi icon={TagIcon} label="Base rate from" value={rooms.length ? npr(Math.min(...rooms.map((r) => r.price_npr))) : '–'} note={`${rooms.length} room categories`} />
-          <Kpi icon={RecordIcon} tint="#16A34A" label="Available today" value={`${free} rooms`} note={`of ${totalUnits} rooms`} />
-          <Kpi icon={CurrencyCircleDollarIcon} label="Avg. rate next 7 days" value={npr(avg(t))} delta={avg(shift(t, -7)) ? pct(avg(t), avg(shift(t, -7))) : null} note="vs prev. week" />
-          <Kpi icon={LockIcon} tint="#D97706" label="This week" value={`${cells.filter((d) => d!.closed).length} closed`} note={`${cells.filter((d) => d!.special && !d!.closed).length} special price(s)`} />
-        </KpiGrid>
-        <View style={{ marginBottom: 12 }}><Tabs value={mode} onChange={setMode} tabs={[{ id: 'grid', label: 'Calendar grid' }, { id: 'bulk', label: 'Bulk update' }]} /></View>
-
-        {mode === 'grid' ? (
-          <Panel flush>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, marginBottom: 8 }}>
-              <Pressable onPress={() => { setStart(shift(start, -7)); setSel([]); }} disabled={shift(start, 7) <= t} hitSlop={10} style={{ opacity: shift(start, 7) <= t ? 0.3 : 1 }} accessibilityLabel="Previous week"><CaretLeftIcon size={20} color={colors.onSurface} /></Pressable>
-              <Text style={k.rowTitle}>{fmt(days[0])} – {fmt(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
-              <Pressable onPress={() => { setStart(shift(start, 7)); setSel([]); }} hitSlop={10} accessibilityLabel="Next week"><CaretRightIcon size={20} color={colors.onSurface} /></Pressable>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View>
-                <View style={{ flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: '#F9FAFC' }}>
-                  <Text style={[k.meta, { width: 120, padding: 8 }]}>Room type</Text>
-                  {days.map((d) => { const we = [5, 6].includes(at(d).getDay()); return <View key={d} style={{ width: 86, padding: 6, alignItems: 'center', backgroundColor: we ? '#FFF7E6' : undefined, borderLeftWidth: 1, borderLeftColor: colors.border }}><Text style={[k.rowTitle, { fontSize: 12.5 }]}>{W[at(d).getDay()]}</Text><Text style={k.meta}>{fmt(d)}</Text></View>; })}
+    <PartnerScreen
+      title="Rates & Availability"
+      tab="rates"
+      refreshing={refreshing}
+      onRefresh={async () => { setRefreshing(true); await refreshCal(); setRefreshing(false); }}
+      right={<Pressable onPress={() => setBulk(true)} hitSlop={8} accessibilityRole="button"><Text style={st.link}>Bulk update</Text></Pressable>}
+      sub={
+        <View style={{ gap: 10, paddingBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable onPress={() => goWeek(-1)} disabled={shift(start, 7) <= t} hitSlop={10} style={{ opacity: shift(start, 7) <= t ? 0.3 : 1 }} accessibilityLabel="Previous week"><CaretLeftIcon size={20} color={colors.onSurface} /></Pressable>
+            <Text style={st.month}>{fmt(days[0])} – {fmt(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+            <Pressable onPress={() => goWeek(1)} hitSlop={10} accessibilityLabel="Next week"><CaretRightIcon size={20} color={colors.onSurface} /></Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {days.map((d) => {
+              const on = d === day; const past = d < t; const we = [5, 6].includes(at(d).getDay());
+              return (
+                <Pressable key={d} onPress={() => { setDay(d); setEdit(null); }} disabled={past} style={[st.day, we && !on && { backgroundColor: '#FFF5F6' }, on && { backgroundColor: colors.primary, borderColor: colors.primary }, past && { opacity: 0.35 }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+                  <Text style={[st.dayW, on && { color: '#fff' }]}>{W[at(d).getDay()]}</Text>
+                  <Text style={[st.dayN, on && { color: '#fff' }]}>{at(d).getDate()}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      }
+      footer={rooms.length ? <View style={st.footer}><Btn label="Update daily rates" primary onPress={() => setBulk(true)} /></View> : null}
+    >
+      <Text style={st.section}>Rates & allotment · {fmt(day, { weekday: 'long', day: 'numeric', month: 'short' })}</Text>
+      {rooms.length === 0 ? <Text style={k.meta}>Add a room type first (Menu → Room inventory).</Text> : null}
+      <View style={{ gap: 10 }}>
+        {rooms.map((r) => {
+          const x = byRoom.get(r.id)?.get(day);
+          const units = x?.units ?? r.units;
+          const freeN = x ? (x.closed ? 0 : Math.max(0, x.units - x.booked)) : r.units;
+          const p = x?.price_npr ?? r.price_npr;
+          const tone = x?.closed ? '#B91C1C' : freeN === 0 ? '#B91C1C' : freeN <= 2 && units > 2 ? '#B45309' : '#15803D';
+          const open = edit === r.id;
+          return (
+            <View key={r.id} style={st.card}>
+              <Pressable onPress={() => { setEdit(open ? null : r.id); setPrice(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="button" accessibilityLabel={`Edit ${r.name}`}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={st.room} numberOfLines={1}>{r.name}</Text>
+                  <Text style={k.meta}>{units} room{units === 1 ? '' : 's'}{x ? ` · ${x.booked} booked` : ''}</Text>
+                  <Text style={[st.avail, { color: tone }]}>{x?.closed ? 'Closed for sale' : freeN === 0 ? 'Sold out' : `Available: ${freeN} room${freeN === 1 ? '' : 's'} left`}</Text>
                 </View>
-                {rooms.map((r) => (
-                  <View key={r.id} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border }}>
-                    <View style={{ width: 120, padding: 8, gap: 2 }}><Text style={[k.rowTitle, { fontSize: 13 }]} numberOfLines={2}>{r.name}</Text><Text style={k.meta}>{r.units} room(s)</Text></View>
-                    {days.map((d) => {
-                      const x = byRoom.get(r.id)?.get(d);
-                      const past = d < t;
-                      if (!x) return <View key={d} style={{ width: 86, borderLeftWidth: 1, borderLeftColor: colors.border, backgroundColor: '#F8FAFC' }} />;
-                      const freeN = Math.max(0, x.units - x.booked);
-                      const on = isSel(r.id, d);
-                      const bg = past ? '#F8FAFC' : on ? BLUE : x.closed || freeN === 0 ? '#FEF2F2' : freeN <= 2 && x.units > 2 ? '#FFF7E6' : '#ECFDF3';
-                      const fg = past ? '#94A3B8' : on ? '#fff' : x.closed || freeN === 0 ? '#B91C1C' : freeN <= 2 && x.units > 2 ? '#B45309' : '#15803D';
-                      return (
-                        <Pressable key={d} onPress={() => toggle(r.id, d)} disabled={past} style={{ width: 86, minHeight: 70, padding: 4, alignItems: 'center', justifyContent: 'center', gap: 1, backgroundColor: bg, borderLeftWidth: 1, borderLeftColor: colors.border }} accessibilityRole="button" accessibilityState={{ selected: on }}>
-                          <Text style={{ fontFamily: fonts.sansBold, fontSize: 11.5, color: fg }}>{x.closed ? 'Closed' : freeN === 0 ? 'Sold out' : `${freeN} free`}</Text>
-                          <Text style={{ fontFamily: x.special ? fonts.sansBold : fonts.sans, fontSize: 11, color: on ? '#fff' : x.special ? '#6D28D9' : fg }}>{npr(x.price_npr).replace('NPR ', 'Rs ')}</Text>
-                          <Text style={{ fontFamily: fonts.sans, fontSize: 10, color: fg }}>{x.booked} booked</Text>
-                        </Pressable>
-                      );
-                    })}
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Text style={[st.price, x?.special && { color: '#6D28D9' }]}>{npr(p)}</Text>
+                  <Text style={k.meta}>{x?.special ? 'special / night' : 'per night'}</Text>
+                </View>
+                <PencilSimpleIcon size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+              {open ? (
+                <View style={{ gap: 8, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput value={price} onChangeText={(v) => setPrice(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={`New price (now ${p})`} placeholderTextColor={colors.onSurfaceVariant} style={[k.input, { flex: 1 }]} />
+                    <Btn label="Set price" primary onPress={() => apply({ price: Number(price) }, [{ room: r.id, day }])} disabled={busy || Number(price) < 100} />
                   </View>
-                ))}
-              </View>
-            </ScrollView>
-            {rooms.length === 0 ? <Text style={[k.meta, { padding: 14 }]}>Add a room type first.</Text> : null}
-            {sel.length ? (
-              <View style={{ padding: 14, gap: 10, backgroundColor: '#F5F8FF' }}>
-                <Text style={k.rowTitle}>{sel.length} day(s) selected</Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}><Btn label="Close" danger onPress={() => apply({ closed: true })} disabled={busy} style={{ flex: 1 }} /><Btn label="Open" onPress={() => apply({ closed: false })} disabled={busy} style={{ flex: 1 }} /><Btn label="Base rate" onPress={() => apply({ resetPrice: true })} disabled={busy} style={{ flex: 1 }} /></View>
-                <View style={{ flexDirection: 'row', gap: 8 }}><TextInput value={price} onChangeText={(v) => setPrice(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Price NPR" placeholderTextColor={colors.onSurfaceVariant} style={[k.input, { flex: 1 }]} /><Btn label="Set price" primary onPress={() => apply({ price: Number(price) })} disabled={busy || Number(price) < 100} /></View>
-                <Pressable onPress={() => setSel([])}><Text style={[k.meta, { textDecorationLine: 'underline' }]}>Clear selection</Text></Pressable>
-              </View>
-            ) : <Text style={[k.meta, { padding: 14 }]}>Tap days to select them. Green = available · amber = low · red = sold out / closed · purple price = special price.</Text>}
-          </Panel>
-        ) : <Bulk rooms={rooms.map((r) => ({ id: r.id, name: r.name }))} busy={busy} apply={apply} />}
-      </Gutter>
-    </Screen>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {x?.closed ? <Btn label="Open for sale" onPress={() => apply({ closed: false }, [{ room: r.id, day }])} disabled={busy} style={{ flex: 1 }} />
+                      : <Btn label="Close this day" danger onPress={() => apply({ closed: true }, [{ room: r.id, day }])} disabled={busy} style={{ flex: 1 }} />}
+                    {x?.special ? <Btn label="Base rate" onPress={() => apply({ resetPrice: true }, [{ room: r.id, day }])} disabled={busy} style={{ flex: 1 }} /> : null}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+      {rooms.length ? <Text style={[k.meta, { marginTop: 12 }]}>Tap a room to change its price or close it for this day. Use Bulk update for many days at once.</Text> : null}
+    </PartnerScreen>
   );
 }
+
+const st = StyleSheet.create({
+  link: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.primary },
+  month: { fontFamily: fonts.sansSemi, fontSize: 14, color: colors.onSurface },
+  day: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff', gap: 2 },
+  dayW: { fontFamily: fonts.sansMedium, fontSize: 11.5, color: colors.onSurfaceVariant },
+  dayN: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface },
+  section: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface, marginBottom: 10 },
+  card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14 },
+  room: { fontFamily: fonts.sansBold, fontSize: 15.5, color: colors.onSurface },
+  avail: { fontFamily: fonts.sansSemi, fontSize: 13 },
+  price: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface },
+  footer: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border },
+});
 
 function Bulk({ rooms, busy, apply }: { rooms: { id: string; name: string }[]; busy: boolean; apply: (c: { closed?: boolean; price?: number; resetPrice?: boolean }, list: { room: string; day: string }[]) => Promise<void> }) {
   const { toast } = useStore();

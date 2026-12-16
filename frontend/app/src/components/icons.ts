@@ -103,3 +103,5 @@ export { ChartLineUpIcon } from 'phosphor-react-native/src/icons/ChartLineUp';
 export { GearIcon } from 'phosphor-react-native/src/icons/Gear';
 export { ArrowDownRightIcon } from 'phosphor-react-native/src/icons/ArrowDownRight';
 export { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
+export { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
+export { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';

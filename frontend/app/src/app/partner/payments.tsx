@@ -2,9 +2,8 @@
 import { useMemo } from 'react';
 import { Share, Text, View } from 'react-native';
 import { usePartnerWs, confirmed, npr, payout, today } from '@/lib/partnerWs';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Btn, Kpi, KpiGrid, PageTitle, Panel, Pill, Row, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Btn, Kpi, KpiGrid, Panel, Pill, Row, k } from '@/components/partnerKit';
 import { CalendarBlankIcon, CheckCircleIcon, TrendUpIcon, WarningCircleIcon } from '@/components/icons';
 
 export default function PartnerPayments() {
@@ -21,7 +20,7 @@ export default function PartnerPayments() {
     }
     return [...m.values()].sort((a, b) => b.key.localeCompare(a.key));
   }, [bookings]);
-  if (!partner) return <Screen><BackHeader /></Screen>;
+  if (!partner) return <PartnerScreen title="Invoices & Payments" tab="menu" back>{null}</PartnerScreen>;
   const label = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const closed = (key: string) => key < t.slice(0, 7);
   const thisMonth = months.find((x) => x.key === t.slice(0, 7));
@@ -31,10 +30,8 @@ export default function PartnerPayments() {
     Share.share({ title: `Statement ${label(x.key)}`, message: [`Mountain Planet statement — ${label(x.key)}`, `${partner.business_name} (#MP-${partner.id.slice(0, 6).toUpperCase()})`, '', ...list.map((b) => `${b.reference} · ${b.guest_name} · ${b.start_date}→${b.end_date} · ${npr(b.total_npr ?? 0)} − ${npr(b.commission_npr ?? 0)} = ${npr(payout(b))} (${b.pay_at_property ? 'at property' : 'online'})`), '', `Gross ${npr(x.gross)} · Commission ${npr(x.commission)} · Net ${npr(x.net)}`].join('\n') });
   };
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Invoices & Payments" sub="Monthly statements, commission and payouts." />
+    <PartnerScreen title="Invoices & Payments" tab="menu" back>
+        <Text style={[k.meta, { marginBottom: 12 }]}>Monthly statements, commission and payouts.</Text>
         <KpiGrid>
           <Kpi icon={TrendUpIcon} label="Net this month" value={npr(thisMonth?.net ?? 0)} note={`Gross ${npr(thisMonth?.gross ?? 0)}`} />
           <Kpi icon={CheckCircleIcon} tint="#16A34A" label={`Earned in ${t.slice(0, 4)}`} value={npr(ytd.reduce((s, x) => s + x.net, 0))} note={`${ytd.reduce((s, x) => s + x.n, 0)} stays`} />
@@ -59,7 +56,6 @@ export default function PartnerPayments() {
           ))}
           <Text style={[k.meta, { marginTop: 8 }]}>Online payments are paid out weekly, minus commission. For pay-at-property stays you collect the full amount and settle the commission monthly. To change bank details, contact Partner Support.</Text>
         </Panel>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

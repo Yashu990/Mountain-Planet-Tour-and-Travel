@@ -45,11 +45,14 @@ function Perk({ icon: I, title, text }: { icon: Icon; title: string; text: strin
 export default function PartnerHome({ inTab = false }: { inTab?: boolean }) {
   const { user, enabled, signOut } = useAuth();
   const { partner, loading, refresh } = useMyPartner(user?.id);
+  const { listing, refresh: refreshListing } = useMyListing(partner?.status === 'approved' ? partner.id : undefined);
   useFocusEffect(
     useCallback(() => {
       refresh();
-    }, [refresh]),
+      refreshListing();
+    }, [refresh, refreshListing]),
   );
+  const liveStay = !!partner && partner.status === 'approved' && (partner.kind === 'hotel' || partner.kind === 'homestay') && !!listing && (listing.status === 'live' || listing.status === 'paused');
 
   if (!enabled) {
     return (
@@ -98,6 +101,21 @@ export default function PartnerHome({ inTab = false }: { inTab?: boolean }) {
       <Screen tabs={inTab}>
         {inTab ? null : <BackHeader />}
         <ActivityIndicator color={colors.primary} style={{ marginTop: 80 }} />
+      </Screen>
+    );
+  }
+
+  /* ---------- live property: the full partner app (own tab bar) ---------- */
+  if (liveStay && !inTab) return <LiveDashboard />;
+  if (liveStay && inTab) {
+    return (
+      <Screen tabs>
+        <Gutter style={{ marginTop: space.lg, gap: space.md }}>
+          <Kicker style={{ color: colors.primary }}>Partner</Kicker>
+          <Text style={type.displayLg}>{listing?.name}</Text>
+          <Text style={[type.bodyMd, { color: colors.onSurfaceVariant }]}>Your property is live. Manage bookings, rates and reviews in the partner app.</Text>
+          <PrimaryButton label="Open partner dashboard" onPress={() => router.push('/partner')} />
+        </Gutter>
       </Screen>
     );
   }
@@ -227,7 +245,6 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function Dashboard({ partner }: { partner: Partner }) {
-  const { listing } = useMyListing(partner.id);
   const [rows, setRows] = useState<PartnerBooking[] | null>(null);
   useFocusEffect(
     useCallback(() => {
@@ -235,14 +252,6 @@ function Dashboard({ partner }: { partner: Partner }) {
     }, []),
   );
   const canList = partner.kind === 'hotel' || partner.kind === 'homestay';
-  const live = listing && (listing.status === 'live' || listing.status === 'paused');
-  if (canList && live) {
-    return (
-      <Gutter style={{ marginTop: space.md }}>
-        <LiveDashboard />
-      </Gutter>
-    );
-  }
   const today = new Date().toISOString().slice(0, 10);
   const pending = rows?.filter((b) => b.partner_status === 'pending' && b.status === 'requested').length;
   const upcoming = rows?.filter((b) => b.partner_status === 'accepted' && b.status !== 'cancelled' && b.end_date >= today).length;

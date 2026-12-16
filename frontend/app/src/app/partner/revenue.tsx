@@ -3,9 +3,8 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { usePartnerWs, at, confirmed, diff, fmt, nightsOf, npr, pct, shift, stats, today } from '@/lib/partnerWs';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Bar, Kpi, KpiGrid, MiniBars, PageTitle, Panel, Row, Tabs, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Bar, Kpi, KpiGrid, MiniBars, Panel, Row, Tabs, k } from '@/components/partnerKit';
 import { CalendarBlankIcon, ChartBarIcon, CurrencyCircleDollarIcon, TrendUpIcon, WalletIcon } from '@/components/icons';
 
 type Range = '30' | 'month' | '90' | 'year';
@@ -34,10 +33,8 @@ export default function PartnerRevenue() {
   const top = [...byRoom].sort((a, b) => b.rev - a.rev)[0];
 
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Revenue & Analytics" sub={`${fmt(from)} – ${fmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}, compared with the period before.`} />
+    <PartnerScreen title="Revenue & Analytics" tab="menu" back>
+        <Text style={[k.meta, { marginBottom: 12 }]}>{`${fmt(from)} – ${fmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}, compared with the period before.`}</Text>
         <View style={{ marginBottom: 12 }}><Tabs value={range} onChange={setRange} tabs={[{ id: '30', label: 'Last 30 days' }, { id: 'month', label: 'This month' }, { id: '90', label: 'Last 90 days' }, { id: 'year', label: 'This year' }]} /></View>
         <KpiGrid>
           <Kpi icon={WalletIcon} label="Total revenue" value={npr(cur.revenue)} delta={pct(cur.revenue, old.revenue)} note="vs prev." />
@@ -70,7 +67,6 @@ export default function PartnerRevenue() {
             </>
           ) : <Text style={k.meta}>No confirmed stays in this period yet.</Text>}
         </Panel>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

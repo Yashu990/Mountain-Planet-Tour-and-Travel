@@ -4,9 +4,8 @@ import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { colors } from '@/theme';
 import { CONTACT } from '@/data/tours';
 import { usePartnerWs } from '@/lib/partnerWs';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Btn, PageTitle, Panel, Row, Tabs, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Btn, Panel, Row, Tabs, k } from '@/components/partnerKit';
 import { CaretDownIcon, EnvelopeSimpleIcon, PhoneIcon, WhatsappLogoIcon } from '@/components/icons';
 
 const WA = '9779717538293';
@@ -27,15 +26,13 @@ export default function PartnerSupport() {
   const [subject, setSubject] = useState('');
   const [text, setText] = useState('');
   const [open, setOpen] = useState<number | null>(0);
-  if (!partner) return <Screen><BackHeader /></Screen>;
+  if (!partner) return <PartnerScreen title="Partner Support" tab="menu" back>{null}</PartnerScreen>;
   const pid = `#MP-${partner.id.slice(0, 6).toUpperCase()}`;
   const body = `Partner: ${partner.business_name} (${pid})${listing ? `\nProperty: ${listing.name}` : ''}\nCategory: ${cat}\nSubject: ${subject}\n\n${text}`;
   const valid = subject.trim().length >= 3 && text.trim().length >= 10;
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Partner Support" sub="Our Kathmandu partner team usually replies within a few hours." />
+    <PartnerScreen title="Partner Support" tab="menu" back>
+        <Text style={[k.meta, { marginBottom: 12 }]}>Our Kathmandu partner team usually replies within a few hours.</Text>
         <Panel title="Contact us directly">
           <Btn label="Start WhatsApp chat" primary icon={WhatsappLogoIcon} onPress={() => Linking.openURL(`https://wa.me/${WA}?text=${encodeURIComponent(`Namaste, I am from ${partner.business_name} (${pid}).`)}`)} />
           <Row><PhoneIcon size={18} color={colors.onSurfaceVariant} /><Pressable onPress={() => Linking.openURL(`tel:+${WA}`)} style={{ flex: 1 }}><Text style={k.rowTitle}>{WA_DISPLAY}</Text></Pressable></Row>
@@ -59,7 +56,6 @@ export default function PartnerSupport() {
             </View>
           ))}
         </Panel>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

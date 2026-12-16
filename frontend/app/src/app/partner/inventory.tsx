@@ -6,9 +6,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { usePartnerWs, npr, shift, today } from '@/lib/partnerWs';
 import { img } from '@/lib/images';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Bar, Btn, Kpi, KpiGrid, PageTitle, Panel, Pill, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Bar, Btn, Kpi, KpiGrid, Panel, Pill, k } from '@/components/partnerKit';
 import { BedIcon, BuildingsIcon, CheckCircleIcon, PlusIcon, ProhibitIcon } from '@/components/icons';
 
 export default function PartnerInventory() {
@@ -23,14 +22,12 @@ export default function PartnerInventory() {
     const state = tonight?.closed ? 'closed' : free === 0 ? 'sold' : free <= 1 && r.units > 1 ? 'low' : 'active';
     return { r, b, u, pct: u ? Math.round((b / u) * 100) : 0, free, occ: tonight ? Math.min(tonight.booked, tonight.units) : 0, closed: !!tonight?.closed, state };
   }), [rooms, cal, t]);
-  if (!listing) return <Screen><BackHeader /></Screen>;
+  if (!listing) return <PartnerScreen title="Room Inventory" tab="menu" back>{null}</PartnerScreen>;
   const total = info.reduce((s, x) => s + x.r.units, 0);
   const occ = info.reduce((s, x) => s + x.occ, 0);
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Room Inventory" sub="Room categories, availability and status." right={<Btn label="Add" primary icon={PlusIcon} onPress={() => router.push({ pathname: '/partner/room', params: { stay: listing.slug } })} />} />
+    <PartnerScreen title="Room Inventory" tab="menu" back right={<Btn label="Add" primary icon={PlusIcon} onPress={() => router.push({ pathname: '/partner/room', params: { stay: listing.slug } })} />}>
+        <Text style={[k.meta, { marginBottom: 12 }]}>Room categories, availability and status.</Text>
         <KpiGrid>
           <Kpi icon={BuildingsIcon} label="Total rooms" value={String(total)} note={`${info.length} room categor${info.length === 1 ? 'y' : 'ies'}`} />
           <Kpi icon={CheckCircleIcon} tint="#16A34A" label="Available tonight" value={String(info.reduce((s, x) => s + x.free, 0))} note="Ready for check-in" />
@@ -59,7 +56,6 @@ export default function PartnerInventory() {
           </Pressable>
         ))}
         <Text style={[k.meta, { marginBottom: 20 }]}>Tap a room to edit its name, beds, price, number of rooms, photos and amenities.</Text>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

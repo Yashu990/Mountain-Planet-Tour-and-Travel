@@ -1,17 +1,14 @@
-// Partner dashboard (app) for live hotels / homestays — same numbers as the website partner portal.
+// Partner app · Dashboard tab (live hotels / homestays). Same numbers as the website partner portal.
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { colors, fonts, radius } from '@/theme';
-import { setListingPaused } from '@/lib/listings';
+import { colors, fonts } from '@/theme';
+import { brand } from '@/lib/images';
 import { usePartnerWs, confirmed, diff, fmt, nightsOf, npr, pct, shift, stats, today } from '@/lib/partnerWs';
-import { useStore } from '@/lib/store';
-import { BLUE, Bar, Btn, Kpi, KpiGrid, MiniBars, Panel, Pill, Row, StatusPill, Tabs, k } from '@/components/partnerKit';
-import {
-  BedIcon, CalendarBlankIcon, ChartLineUpIcon, CheckCircleIcon, CurrencyCircleDollarIcon, GearIcon, HeadsetIcon, PauseIcon, PercentIcon,
-  PlayIcon, ReceiptIcon, StarIcon, UserCircleIcon, UsersIcon, WalletIcon, WarningCircleIcon, type Icon,
-} from '@/components/icons';
+import { PartnerScreen, HeaderIcon } from '@/components/PartnerScreen';
+import { Bar, Chips, MiniBars, Panel, StatusPill, k } from '@/components/partnerKit';
+import { ArrowDownRightIcon, ArrowUpRightIcon, BellIcon, CheckCircleIcon, StarIcon, WarningCircleIcon } from '@/components/icons';
 
 type Range = 'week' | 'last7' | 'month' | 'next30';
 function rangeOf(r: Range): [string, string] {
@@ -23,23 +20,21 @@ function rangeOf(r: Range): [string, string] {
   return [mon, shift(mon, 6)];
 }
 
-const MENU: { icon: Icon; label: string; route: string; color: string }[] = [
-  { icon: ReceiptIcon, label: 'Reservations', route: '/partner/bookings', color: '#2563EB' },
-  { icon: BedIcon, label: 'Room inventory', route: '/partner/inventory', color: '#0C8599' },
-  { icon: PercentIcon, label: 'Rates & availability', route: '/partner/rates', color: '#7048E8' },
-  { icon: ChartLineUpIcon, label: 'Revenue & analytics', route: '/partner/revenue', color: '#2F9E44' },
-  { icon: StarIcon, label: 'Guest reviews', route: '/partner/reviews', color: '#F08C00' },
-  { icon: WalletIcon, label: 'Invoices & payments', route: '/partner/payments', color: '#1C7ED6' },
-  { icon: GearIcon, label: 'Property settings', route: '/partner/settings', color: '#495057' },
-  { icon: UserCircleIcon, label: 'Profile & logo', route: '/partner/profile', color: '#D6336C' },
-  { icon: HeadsetIcon, label: 'Partner support', route: '/partner/support', color: '#E8590C' },
-];
+function Delta({ v, label }: { v: number; label: string }) {
+  const up = v >= 0;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 }}>
+      {up ? <ArrowUpRightIcon size={14} color="#16A34A" weight="bold" /> : <ArrowDownRightIcon size={14} color="#DC2626" weight="bold" />}
+      <Text style={{ fontFamily: fonts.sansSemi, fontSize: 13, color: up ? '#16A34A' : '#DC2626' }}>{up ? '+' : ''}{v.toFixed(1)}%</Text>
+      <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: '#16A34A' }}> {label}</Text>
+    </View>
+  );
+}
 
 export default function PartnerDashboard() {
-  const { partner, listing, rooms, bookings, bookingsLoaded, cal, reviews, refreshListing } = usePartnerWs();
-  const { toast } = useStore();
+  const { user, partner, listing, rooms, bookings, bookingsLoaded, cal, reviews, refreshAll } = usePartnerWs();
   const [range, setRange] = useState<Range>('week');
-  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [from, to] = rangeOf(range);
   const len = diff(from, to) + 1;
   const cur = useMemo(() => stats(bookings, cal, from, to), [bookings, cal, from, to]);
@@ -49,97 +44,112 @@ export default function PartnerDashboard() {
   if (!partner || !listing) return null;
   const t = today();
   const pending = bookings.filter((b) => b.partner_status === 'pending');
+  const arrivals = bookings.filter((b) => confirmed(b) && b.end_date >= t).sort((a, b) => a.start_date.localeCompare(b.start_date));
   const checkIns = bookings.filter((b) => confirmed(b) && b.start_date === t).length;
   const checkOuts = bookings.filter((b) => confirmed(b) && b.end_date === t).length;
   const rating = reviews && reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null;
   const unreplied = (reviews ?? []).filter((r) => !r.partner_reply).length;
-  const togglePause = async () => {
-    setBusy(true);
-    try { await setListingPaused(listing.slug, listing.status === 'live'); await refreshListing(); toast(listing.status === 'live' ? 'Bookings paused' : 'Bookings resumed'); } catch (e) { toast(e instanceof Error ? e.message : 'Could not update'); } finally { setBusy(false); }
-  };
+  const owner = (partner.owner_name || user?.email?.split('@')[0] || 'Partner').split(' ')[0];
 
   return (
-    <View>
-      {/* property header */}
-      <Panel>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          {listing.images[0] ? <Image source={{ uri: listing.images[0] }} style={{ width: 60, height: 60, borderRadius: 12 }} contentFit="cover" /> : <View style={{ width: 60, height: 60, borderRadius: 12, backgroundColor: '#EEF2F7' }} />}
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.onSurface }} numberOfLines={2}>{listing.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Pill label={listing.status === 'live' ? '● Active partner' : 'Paused'} tone={listing.status === 'live' ? 'green' : 'slate'} />
-              {rating != null ? <Text style={k.meta}>{rating.toFixed(1)} ★</Text> : null}
-              <Text style={k.meta}>#MP-{partner.id.slice(0, 6).toUpperCase()}</Text>
-            </View>
+    <PartnerScreen
+      tab="dashboard"
+      title="Dashboard"
+      badges={{ bookings: pending.length, reviews: unreplied }}
+      refreshing={refreshing}
+      onRefresh={async () => { setRefreshing(true); await refreshAll(); setRefreshing(false); }}
+      head={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Image source={brand.mark} style={{ width: 38, height: 38 }} contentFit="contain" />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.onSurface }} numberOfLines={1}>Mountain Planet Partner</Text>
+            <Text style={k.meta} numberOfLines={1}>{listing.name}{rating != null ? ` · ${rating.toFixed(1)} ★` : ''}</Text>
           </View>
+          <HeaderIcon icon={BellIcon} label="Booking requests" count={pending.length} onPress={() => router.replace('/partner/bookings')} />
+          <Pressable onPress={() => router.replace('/partner/menu')} accessibilityRole="button" accessibilityLabel="Profile and settings" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontFamily: fonts.sansBold, fontSize: 15 }}>{owner.slice(0, 1).toUpperCase()}</Text>
+          </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-          <Btn label="Update rates" primary icon={PercentIcon} onPress={() => router.push('/partner/rates')} style={{ flex: 1 }} />
-          <Btn label={busy ? '…' : listing.status === 'live' ? 'Pause' : 'Resume'} icon={listing.status === 'live' ? PauseIcon : PlayIcon} onPress={togglePause} disabled={busy} />
-        </View>
-      </Panel>
-
+      }
+    >
+      <Text style={{ fontFamily: fonts.sansBold, fontSize: 19, color: colors.onSurface, marginBottom: 12 }} numberOfLines={1}>Hello {owner} · {listing.name}</Text>
+      {listing.status === 'paused' ? (
+        <Pressable onPress={() => router.push('/partner/settings')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FFF7E6', borderRadius: 10, padding: 12, marginBottom: 12 }}>
+          <WarningCircleIcon size={18} color="#B45309" weight="fill" /><Text style={{ flex: 1, fontFamily: fonts.sansSemi, fontSize: 13, color: '#B45309' }}>Bookings are paused — your property is hidden from travellers.</Text>
+        </Pressable>
+      ) : null}
       <View style={{ marginBottom: 12 }}>
-        <Tabs value={range} onChange={setRange} tabs={[{ id: 'week', label: 'This week' }, { id: 'last7', label: 'Last 7 days' }, { id: 'month', label: 'This month' }, { id: 'next30', label: 'Next 30 days' }]} />
-        <Text style={[k.meta, { marginTop: 8 }]}>Overview for {fmt(from)} – {fmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+        <Chips value={range} onChange={setRange} items={[{ id: 'week', label: 'This week' }, { id: 'last7', label: 'Last 7 days' }, { id: 'month', label: 'This month' }, { id: 'next30', label: 'Next 30 days' }]} />
       </View>
 
-      <KpiGrid>
-        <Kpi icon={CurrencyCircleDollarIcon} label="Total revenue" value={npr(cur.revenue)} delta={pct(cur.revenue, old.revenue)} note="vs prev." />
-        <Kpi icon={UsersIcon} label="Occupancy rate" value={`${cur.occ.toFixed(1)}%`} note={`${cur.booked} of ${cur.open} room-nights`} />
-        <Kpi icon={CalendarBlankIcon} label="New bookings" value={String(cur.created)} note={`${checkIns} check-in · ${checkOuts} check-out today`} />
-        <Kpi icon={PercentIcon} label="Avg. daily rate" value={npr(cur.adr)} delta={pct(cur.adr, old.adr)} note="vs prev." />
-      </KpiGrid>
-
-      <Panel title="Revenue & booking trends" action="Analytics" onAction={() => router.push('/partner/revenue')}>
-        <MiniBars data={chart} />
+      <Panel>
+        <Text style={k.meta}>Total revenue</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 30, color: colors.onSurface }}>{npr(cur.revenue)}</Text>
+        </View>
+        <Delta v={pct(cur.revenue, old.revenue)} label={`vs previous ${len} days`} />
+        <View style={{ marginTop: 12 }}><MiniBars data={chart} height={70} /></View>
       </Panel>
-
-      <Panel title="Quick actions & alerts">
-        {pending.length ? (
-          <Row first onPress={() => router.push('/partner/bookings')}>
-            <WarningCircleIcon size={20} color="#DC2626" weight="fill" />
-            <View style={{ flex: 1 }}><Text style={k.rowTitle}>{pending.length} booking request{pending.length === 1 ? '' : 's'} waiting</Text><Text style={k.meta}>Reply within 2 hours</Text></View>
-            <Text style={k.link}>Reply</Text>
-          </Row>
-        ) : (
-          <Row first><CheckCircleIcon size={20} color="#16A34A" weight="fill" /><Text style={[k.rowTitle, { flex: 1 }]}>No booking requests waiting</Text></Row>
-        )}
-        {unreplied ? <Row onPress={() => router.push('/partner/reviews')}><StarIcon size={20} color="#F59E0B" weight="fill" /><Text style={[k.rowTitle, { flex: 1 }]}>{unreplied} review{unreplied === 1 ? '' : 's'} to reply to</Text><Text style={k.link}>View</Text></Row> : null}
-        {listing.images.length < 5 ? <Row onPress={() => router.push('/partner/listing')}><BedIcon size={20} color="#D97706" /><View style={{ flex: 1 }}><Text style={k.rowTitle}>Add more photos</Text><Text style={k.meta}>{listing.images.length} photos · 5+ get more bookings</Text></View><Text style={k.link}>Add</Text></Row> : null}
+      <Panel>
+        <Text style={k.meta}>Occupancy</Text>
+        <Text style={{ fontFamily: fonts.sansBold, fontSize: 30, color: colors.onSurface, marginBottom: 10 }}>{cur.occ.toFixed(1)}%</Text>
+        <Bar value={cur.occ} />
+        <Text style={[k.meta, { marginTop: 8 }]}>{cur.booked} of {cur.open} room-nights booked</Text>
       </Panel>
-
-      <Panel title="Recent bookings & arrivals" action="View all" onAction={() => router.push('/partner/bookings')}>
-        {!bookingsLoaded ? <Text style={k.meta}>Loading…</Text> : bookings.length === 0 ? <Text style={k.meta}>No bookings yet. New requests will appear here.</Text> : [...bookings].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5).map((b, i) => (
-          <Row key={b.id} first={i === 0} onPress={() => router.push({ pathname: '/partner/bookings', params: { q: b.reference } })}>
-            <View style={{ flex: 1 }}><Text style={k.rowTitle} numberOfLines={1}>{b.guest_name}</Text><Text style={k.meta} numberOfLines={1}>{b.room_name || 'Room'} · {fmt(b.start_date)} – {fmt(b.end_date)}</Text></View>
-            <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={k.rowTitle}>{npr(b.total_npr ?? 0)}</Text><StatusPill b={b} /></View>
-          </Row>
-        ))}
-      </Panel>
-
-      <Panel title="Room inventory & occupancy" action="Manage" onAction={() => router.push('/partner/inventory')}>
-        {rooms.length === 0 ? <Text style={k.meta}>No room types yet.</Text> : rooms.map((r) => {
-          let b = 0, u = 0;
-          for (const d of cal.get(r.id) ?? []) if (d.day >= from && d.day <= to && !d.closed) { b += Math.min(d.booked, d.units); u += d.units; }
-          const p = u ? Math.round((b / u) * 100) : 0;
-          return <View key={r.id} style={{ marginBottom: 12, gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={k.rowTitle} numberOfLines={1}>{r.name}</Text><Text style={k.meta}>{b}/{u} booked · {p}%</Text></View><Bar value={p} /></View>;
-        })}
-      </Panel>
-
-      <Text style={[k.panelTitle, { marginBottom: 10 }]}>Manage your property</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 14 }}>
-        {MENU.map((m) => {
-          const badge = m.route === '/partner/bookings' ? pending.length : m.route === '/partner/reviews' ? unreplied : 0;
-          return (
-            <Pressable key={m.route} onPress={() => router.push(m.route as never)} style={{ width: '31.5%', backgroundColor: '#fff', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', gap: 8 }} accessibilityRole="button" accessibilityLabel={m.label}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: m.color + '1A', alignItems: 'center', justifyContent: 'center' }}><m.icon size={22} color={m.color} weight="duotone" /></View>
-              <Text style={{ fontFamily: fonts.sansSemi, fontSize: 12, color: colors.onSurface, textAlign: 'center' }} numberOfLines={2}>{m.label}</Text>
-              {badge ? <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: BLUE, borderRadius: 9, minWidth: 18, paddingHorizontal: 4 }}><Text style={{ color: '#fff', fontFamily: fonts.sansBold, fontSize: 11, textAlign: 'center' }}>{badge}</Text></View> : null}
-            </Pressable>
-          );
-        })}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Panel style={{ flex: 1 }}>
+          <Text style={k.meta}>New bookings</Text>
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 26, color: colors.onSurface }}>{cur.created}</Text>
+          <Text style={[k.meta, { marginTop: 4 }]}>{checkIns} in · {checkOuts} out today</Text>
+        </Panel>
+        <Panel style={{ flex: 1 }}>
+          <Text style={k.meta}>Avg. daily rate (ADR)</Text>
+          <Text style={{ fontFamily: fonts.sansBold, fontSize: 22, color: colors.onSurface }} numberOfLines={1} adjustsFontSizeToFit>{npr(cur.adr)}</Text>
+          <Delta v={pct(cur.adr, old.adr)} label="vs prev." />
+        </Panel>
       </View>
-    </View>
+
+      {pending.length ? (
+        <Pressable onPress={() => router.replace('/partner/bookings')} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#FEF2F2', borderRadius: 12, padding: 14, marginBottom: 12 }}>
+          <WarningCircleIcon size={22} color="#DC2626" weight="fill" />
+          <View style={{ flex: 1 }}><Text style={[k.rowTitle, { color: '#B91C1C' }]}>{pending.length} booking request{pending.length === 1 ? '' : 's'} waiting</Text><Text style={k.meta}>Accept or decline within 2 hours</Text></View>
+          <Text style={k.link}>Reply</Text>
+        </Pressable>
+      ) : null}
+      {unreplied ? (
+        <Pressable onPress={() => router.replace('/partner/reviews')} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 12 }}>
+          <StarIcon size={22} color="#F59E0B" weight="fill" />
+          <Text style={[k.rowTitle, { flex: 1 }]}>{unreplied} review{unreplied === 1 ? '' : 's'} waiting for your reply</Text>
+          <Text style={k.link}>Reply</Text>
+        </Pressable>
+      ) : null}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, marginBottom: 10 }}>
+        <Text style={{ fontFamily: fonts.sansBold, fontSize: 17, color: colors.onSurface }}>Recent arrivals</Text>
+        <Pressable onPress={() => router.replace('/partner/bookings')} hitSlop={8}><Text style={k.link}>See all</Text></Pressable>
+      </View>
+      {!bookingsLoaded ? <Text style={k.meta}>Loading…</Text> : arrivals.length === 0 ? (
+        <Panel><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><CheckCircleIcon size={18} color="#16A34A" weight="fill" /><Text style={k.meta}>No upcoming arrivals yet.</Text></View></Panel>
+      ) : arrivals.slice(0, 4).map((b) => (
+        <Pressable key={b.id} onPress={() => router.push({ pathname: '/partner/bookings', params: { q: b.reference } })} style={[k.panel, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={[k.rowTitle, { fontSize: 15.5 }]} numberOfLines={1}>{b.guest_name}</Text>
+            <Text style={k.meta} numberOfLines={1}>{b.room_name || 'Room'} · {fmt(b.start_date)} – {fmt(b.end_date)}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 6 }}><StatusPill b={b} /><Text style={k.rowTitle}>{npr(b.total_npr ?? 0)}</Text></View>
+        </Pressable>
+      ))}
+
+      {rooms.length ? (
+        <Panel title="Room occupancy" action="Inventory" onAction={() => router.push('/partner/inventory')} style={{ marginTop: 6 }}>
+          {rooms.map((r) => {
+            let b = 0, u = 0;
+            for (const d of cal.get(r.id) ?? []) if (d.day >= from && d.day <= to && !d.closed) { b += Math.min(d.booked, d.units); u += d.units; }
+            const p = u ? Math.round((b / u) * 100) : 0;
+            return <View key={r.id} style={{ marginBottom: 12, gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={k.rowTitle} numberOfLines={1}>{r.name}</Text><Text style={k.meta}>{b}/{u} · {p}%</Text></View><Bar value={p} /></View>;
+          })}
+        </Panel>
+      ) : null}
+    </PartnerScreen>
   );
 }

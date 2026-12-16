@@ -7,9 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { pickAndUploadPhotos } from '@/lib/listings';
 import { usePartnerWs, npr, type BrandListing } from '@/lib/partnerWs';
 import { useStore } from '@/lib/store';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Btn, Kpi, KpiGrid, PageTitle, Panel, Pill, Tabs, k } from '@/components/partnerKit';
+import { PartnerScreen } from '@/components/PartnerScreen';
+import { Btn, Kpi, KpiGrid, Panel, Pill, Tabs, k } from '@/components/partnerKit';
 import { CircleDashedIcon, ImagesIcon, SealCheckIcon, ShieldCheckIcon } from '@/components/icons';
 
 type LogoKey = 'logo_url' | 'logo_wide_url' | 'logo_dark_url';
@@ -27,7 +26,7 @@ export default function PartnerProfile() {
   const [tagline, setTagline] = useState<string | null>(null);
   const [bio, setBio] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
-  if (!partner || !listing || !user) return <Screen><BackHeader /></Screen>;
+  if (!partner || !listing || !user) return <PartnerScreen title="Profile & Logo" tab="menu" back>{null}</PartnerScreen>;
   const b = listing as BrandListing;
   const vName = name ?? listing.name, vTag = tagline ?? b.tagline ?? '', vBio = bio ?? b.short_bio ?? '';
   const save = async (row: Record<string, unknown>, ok: string, label = 'save') => {
@@ -51,10 +50,8 @@ export default function PartnerProfile() {
   const rating = reviews && reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null;
 
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Profile & Logo" sub="Your public profile, logos and cover image." />
+    <PartnerScreen title="Profile & Logo" tab="menu" back>
+        <Text style={[k.meta, { marginBottom: 12 }]}>Your public profile, logos and cover image.</Text>
         <KpiGrid>
           <Kpi icon={CircleDashedIcon} label="Profile complete" value={`${Math.round((checks.filter(Boolean).length / checks.length) * 100)}%`} note="Logos, tagline, photos" />
           <Kpi icon={SealCheckIcon} label="Brand logos" value={`${logos} of 3`} note={logos ? 'Uploaded' : 'None yet'} />
@@ -114,7 +111,6 @@ export default function PartnerProfile() {
           </Panel>
         ) : null}
         <Text style={[k.meta, { marginBottom: 20, fontFamily: fonts.sans }]}>Logos and cover: PNG or JPG, landscape cover at least 1600 px wide, up to 5 MB.</Text>
-      </Gutter>
-    </Screen>
+    </PartnerScreen>
   );
 }

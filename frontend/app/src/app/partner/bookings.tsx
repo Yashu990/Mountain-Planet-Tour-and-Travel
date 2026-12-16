@@ -1,17 +1,16 @@
 // Partner: Reservations & bookings — numbers, status tabs, search, booking cards and a details sheet
 // with accept / decline (2-hour window). Guest phone + email show once accepted.
 import { useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '@/theme';
 import { partnerRespond, timeLeft, type PartnerBooking } from '@/lib/partnerBookings';
 import { usePartnerWs, confirmed, fmt, initials, npr, payout, shift, statusOf, today } from '@/lib/partnerWs';
 import { useStore } from '@/lib/store';
-import { Gutter, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
-import { Avatar, Btn, Kpi, KpiGrid, PageTitle, Panel, Pill, Row, StatusPill, Tabs, k } from '@/components/partnerKit';
-import { BuildingsIcon, CalendarBlankIcon, CheckIcon, ClockIcon, EnvelopeSimpleIcon, MagnifyingGlassIcon, PhoneIcon, UsersIcon, WarningCircleIcon, XIcon } from '@/components/icons';
+import { HeaderIcon, PartnerScreen } from '@/components/PartnerScreen';
+import { Avatar, Btn, StatusPill, Tabs, k } from '@/components/partnerKit';
+import { BedIcon, CalendarBlankIcon, CheckIcon, ClockIcon, EnvelopeSimpleIcon, MagnifyingGlassIcon, PhoneIcon, XIcon } from '@/components/icons';
 
 type Tab = 'all' | 'upcoming' | 'inhouse' | 'departing' | 'pending' | 'cancelled';
 
@@ -20,7 +19,9 @@ export default function PartnerBookings() {
   const { bookings, bookingsLoaded, refreshBookings } = usePartnerWs();
   const [tab, setTab] = useState<Tab>('all');
   const [q, setQ] = useState(params.q ?? '');
+  const [searching, setSearching] = useState(!!params.q);
   const [open, setOpen] = useState<PartnerBooking | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const t = today();
   const is: Record<Tab, (b: PartnerBooking) => boolean> = {
     all: () => true,
@@ -36,48 +37,71 @@ export default function PartnerBookings() {
       .sort((a, b) => (a.partner_status === 'pending' ? -1 : 0) - (b.partner_status === 'pending' ? -1 : 0) || b.start_date.localeCompare(a.start_date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings, tab, q, t]);
-  const arrivals48 = bookings.filter((b) => confirmed(b) && b.start_date >= t && b.start_date <= shift(t, 2));
-  const inHouse = bookings.filter(is.inhouse);
+  const active = bookings.filter((b) => confirmed(b) && b.end_date >= t).length;
+  const pending = bookings.filter(is.pending).length;
 
   return (
-    <Screen>
-      <BackHeader />
-      <Gutter>
-        <PageTitle title="Reservations & Bookings" sub="Reply to new requests within 2 hours." />
-        <KpiGrid>
-          <Kpi icon={CalendarBlankIcon} label="Total bookings" value={String(bookings.length)} note={`${bookings.filter((b) => b.created_at.slice(0, 7) === t.slice(0, 7)).length} new this month`} />
-          <Kpi icon={BuildingsIcon} label="Upcoming arrivals" value={String(arrivals48.length)} note="Next 48 hours" />
-          <Kpi icon={UsersIcon} label="In-house guests" value={String(inHouse.reduce((s, b) => s + b.guests, 0))} note={`${inHouse.reduce((s, b) => s + b.rooms_count, 0)} room(s) now`} />
-          <Kpi icon={WarningCircleIcon} tint="#D97706" label="Pending requests" value={String(bookings.filter(is.pending).length)} note="Awaiting your reply" />
-        </KpiGrid>
+    <PartnerScreen
+      title="Reservations"
+      badge={`${active} active`}
+      tab="bookings"
+      badges={{ bookings: pending }}
+      refreshing={refreshing}
+      onRefresh={async () => { setRefreshing(true); await refreshBookings(); setRefreshing(false); }}
+      right={<HeaderIcon icon={searching ? XIcon : MagnifyingGlassIcon} label={searching ? 'Close search' : 'Search'} onPress={() => { if (searching) setQ(''); setSearching(!searching); }} />}
+      sub={<>
+        {searching ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...k.input, paddingVertical: 0, marginBottom: 10 }}>
+            <MagnifyingGlassIcon size={18} color={colors.onSurfaceVariant} />
+            <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Search guest, booking ID or room" placeholderTextColor={colors.onSurfaceVariant} style={{ flex: 1, paddingVertical: 10, fontFamily: fonts.sans, fontSize: 14, color: colors.onSurface }} />
+          </View>
+        ) : null}
         <Tabs value={tab} onChange={setTab} tabs={[
-          { id: 'all', label: 'All', count: bookings.length }, { id: 'pending', label: 'Pending', count: bookings.filter(is.pending).length }, { id: 'upcoming', label: 'Upcoming', count: bookings.filter(is.upcoming).length },
-          { id: 'inhouse', label: 'In-house', count: inHouse.length }, { id: 'departing', label: 'Departing', count: bookings.filter(is.departing).length }, { id: 'cancelled', label: 'Cancelled', count: bookings.filter(is.cancelled).length },
+          { id: 'all', label: 'All', count: bookings.length }, { id: 'upcoming', label: 'Upcoming', count: bookings.filter(is.upcoming).length },
+          { id: 'inhouse', label: 'In-house', count: bookings.filter(is.inhouse).length }, { id: 'pending', label: 'Pending', count: pending },
+          { id: 'departing', label: 'Departing', count: bookings.filter(is.departing).length }, { id: 'cancelled', label: 'Cancelled', count: bookings.filter(is.cancelled).length },
         ]} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 12, ...k.input, paddingVertical: 0 }}>
-          <MagnifyingGlassIcon size={18} color={colors.onSurfaceVariant} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search guest, booking ID or room" placeholderTextColor={colors.onSurfaceVariant} style={{ flex: 1, paddingVertical: 10, fontFamily: fonts.sans, fontSize: 14, color: colors.onSurface }} />
+      </>}
+    >
+      {!bookingsLoaded ? <Text style={k.meta}>Loading…</Text> : list.length === 0 ? (
+        <View style={{ alignItems: 'center', paddingVertical: 48, gap: 8 }}>
+          <CalendarBlankIcon size={40} color={colors.onSurfaceVariant} />
+          <Text style={k.meta}>{q ? 'No bookings match your search.' : 'No bookings here yet.'}</Text>
         </View>
-        <Panel flush>
-          {!bookingsLoaded ? <Text style={[k.meta, { padding: 14 }]}>Loading…</Text> : list.length === 0 ? <Text style={[k.meta, { padding: 14 }]}>No bookings here.</Text> : list.map((b, i) => (
-            <View key={b.id} style={{ paddingHorizontal: 14 }}>
-              <Row first={i === 0} onPress={() => setOpen(b)}>
-                <Avatar text={initials(b.guest_name)} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={k.rowTitle} numberOfLines={1}>#{b.reference} · {b.guest_name}</Text>
-                  <Text style={k.meta} numberOfLines={1}>{b.room_name || 'Room'} · {fmt(b.start_date)} – {fmt(b.end_date)} · {b.nights ?? '–'}n · {b.guests} guest(s)</Text>
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}><StatusPill b={b} />{b.pay_at_property ? <Pill label="At property" tone="navy" /> : <Pill label="Paid online" tone="blue" />}</View>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}><Text style={k.rowTitle}>{npr(payout(b))}</Text><Text style={k.meta}>your payout</Text></View>
-              </Row>
-            </View>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {list.map((b) => (
+            <Pressable key={b.id} onPress={() => setOpen(b)} style={({ pressed }) => [st.card, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`Booking ${b.reference} for ${b.guest_name}`}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                <Text style={st.name} numberOfLines={1}>{b.guest_name}</Text>
+                <Text style={st.amount}>{npr(b.total_npr ?? 0)}</Text>
+              </View>
+              <Text style={st.ref}>#{b.reference}</Text>
+              <View style={st.line}><BedIcon size={16} color={colors.onSurfaceVariant} /><Text style={st.lineText} numberOfLines={1}>{b.room_name || 'Room'} · {b.rooms_count} room{b.rooms_count === 1 ? '' : 's'} · {b.guests} guest{b.guests === 1 ? '' : 's'}</Text></View>
+              <View style={[st.line, { justifyContent: 'space-between' }]}>
+                <View style={[st.line, { marginTop: 0, flex: 1 }]}><CalendarBlankIcon size={16} color={colors.onSurfaceVariant} /><Text style={st.lineText} numberOfLines={1}>{fmt(b.start_date)} – {fmt(b.end_date)} · {b.nights ?? '–'} night{b.nights === 1 ? '' : 's'}</Text></View>
+                <StatusPill b={b} />
+              </View>
+              {b.partner_status === 'pending' ? <View style={st.pending}><ClockIcon size={14} color="#B45309" /><Text style={st.pendingText}>{timeLeft(b.partner_deadline)} · tap to accept or decline</Text></View> : null}
+            </Pressable>
           ))}
-        </Panel>
-      </Gutter>
+        </View>
+      )}
       <Details b={open} onClose={() => setOpen(null)} onDone={refreshBookings} />
-    </Screen>
+    </PartnerScreen>
   );
 }
+
+const st = StyleSheet.create({
+  card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 14 },
+  name: { flex: 1, fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface },
+  amount: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface },
+  ref: { fontFamily: fonts.sans, fontSize: 13, color: colors.onSurfaceVariant, marginTop: 2 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  lineText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.onSurface, flexShrink: 1 },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF7E6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginTop: 10 },
+  pendingText: { fontFamily: fonts.sansSemi, fontSize: 12.5, color: '#B45309' },
+});
 
 function Details({ b, onClose, onDone }: { b: PartnerBooking | null; onClose: () => void; onDone: () => Promise<void> }) {
   const insets = useSafeAreaInsets();

@@ -7,7 +7,7 @@ import { ArrowDownRightIcon, ArrowUpRightIcon } from '@/components/icons';
 import type { PartnerBooking } from '@/lib/partnerBookings';
 import { statusOf, type StatusKey } from '@/lib/partnerWs';
 
-export const BLUE = '#2563EB';
+export const BLUE = colors.primary; // app accent (newdegine.md red)
 export const PAGE_BG = '#F6F8FB';
 
 export function PageTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
@@ -57,12 +57,12 @@ export function Panel({ title, action, onAction, children, style, flush }: { tit
 
 export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number }[] }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 20, paddingRight: 8 }} style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
       {tabs.map((t) => {
         const on = t.id === value;
         return (
-          <Pressable key={t.id} onPress={() => onChange(t.id)} style={[k.tab, on && k.tabOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
-            <Text style={[k.tabText, on && { color: '#fff' }]}>{t.label}{t.count != null ? ` (${t.count})` : ''}</Text>
+          <Pressable key={t.id} onPress={() => onChange(t.id)} style={{ paddingBottom: 10, borderBottomWidth: 3, borderBottomColor: on ? BLUE : 'transparent', marginBottom: -1 }} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+            <Text style={[k.tabText, { color: on ? BLUE : colors.onSurfaceVariant, fontFamily: on ? fonts.sansBold : fonts.sansMedium, fontSize: 14 }]}>{t.label}{t.count != null ? ` (${t.count})` : ''}</Text>
           </Pressable>
         );
       })}
@@ -70,8 +70,20 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
   );
 }
 
+/** Pill-style choice chips (filters, ranges). */
+export function Chips<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string }[] }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+      {items.map((t) => {
+        const on = t.id === value;
+        return <Pressable key={t.id} onPress={() => onChange(t.id)} style={[k.tab, on && k.tabOn]} accessibilityRole="button" accessibilityState={{ selected: on }}><Text style={[k.tabText, on && { color: '#fff' }]}>{t.label}</Text></Pressable>;
+      })}
+    </ScrollView>
+  );
+}
+
 const PILL: Record<'green' | 'amber' | 'red' | 'blue' | 'slate' | 'navy', [string, string]> = {
-  green: ['#ECFDF3', '#15803D'], amber: ['#FFF7E6', '#B45309'], red: ['#FEF2F2', '#B91C1C'], blue: ['#EEF4FF', BLUE], slate: ['#F1F5F9', '#475569'], navy: ['#13355F', '#FFFFFF'],
+  green: ['#ECFDF3', '#15803D'], amber: ['#FFF7E6', '#B45309'], red: ['#FEF2F2', '#B91C1C'], blue: ['#EAF2FC', '#1A5FA8'], slate: ['#F1F5F9', '#475569'], navy: ['#13355F', '#FFFFFF'],
 };
 export function Pill({ label, tone = 'slate' }: { label: string; tone?: keyof typeof PILL }) {
   const [bg, fg] = PILL[tone];
@@ -119,11 +131,11 @@ export const k = StyleSheet.create({
   title: { fontFamily: fonts.sansBold, fontSize: 24, color: colors.onSurface },
   sub: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.onSurfaceVariant, marginTop: 4, lineHeight: 19 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 14 },
-  kpi: { backgroundColor: '#fff', borderRadius: radius.lg, padding: 13, borderWidth: 1, borderColor: colors.border, minHeight: 104, gap: 6 },
+  kpi: { backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border, minHeight: 108, gap: 6 },
   kpiLabel: { flex: 1, fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.onSurfaceVariant },
-  kpiValue: { fontFamily: fonts.sansBold, fontSize: 21, color: colors.onSurface },
+  kpiValue: { fontFamily: fonts.sansBold, fontSize: 24, color: colors.onSurface },
   kpiNote: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.onSurfaceVariant },
-  panel: { backgroundColor: '#fff', borderRadius: radius.lg, padding: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
+  panel: { backgroundColor: '#fff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   panelTitle: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.onSurface, flex: 1 },
   link: { fontFamily: fonts.sansBold, fontSize: 13, color: BLUE },
