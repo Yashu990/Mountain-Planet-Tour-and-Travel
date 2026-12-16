@@ -165,7 +165,7 @@ function TripIdeas() {
 
 /** Upcoming / Completed / Cancelled trips. Used as the "My Trips" tab and as a pushed screen. */
 export function MyTrips({ inTab = false }: { inTab?: boolean }) {
-  const { enabled, user } = useAuth();
+  const { enabled, user, isAdmin } = useAuth();
   const isPartner = useIsPartner(user?.id);
   const { items, loading, reload } = useMyBookings();
   const [refreshing, setRefreshing] = useState(false);
@@ -182,11 +182,11 @@ export function MyTrips({ inTab = false }: { inTab?: boolean }) {
   }, [items, today]);
   const list = groups[tab];
 
-  if (user && isPartner) {
+  if (user && (isPartner || isAdmin)) {
     return (
       <Screen tabs={inTab}>
         {inTab ? null : <BackHeader />}
-        <PartnerAccountNotice />
+        <PartnerAccountNotice admin={isAdmin} />
       </Screen>
     );
   }

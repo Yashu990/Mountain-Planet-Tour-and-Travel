@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, CheckCircle2, ShieldCheck, Mail, Lock, User as UserIcon, Phone, Plane, ArrowRight } from 'lucide-react';
-import { useAuth } from '../lib/auth';
+import { accountArea, useAuth } from '../lib/auth';
 import { AuthError } from '../lib/auth';
 
 /* ------------------------------------------------------------------ shared pieces */
@@ -144,7 +144,7 @@ function PanelText({ title, text, cta, onCta }: { title: string; text: string; c
 
 function LoginForm({ next }: { next: string }) {
   const { login, logout } = useAuth();
-  const [partnerBlocked, setPartnerBlocked] = useState(false);
+  const [blocked, setBlocked] = useState<{ text: string; to?: string; link?: string } | null>(null);
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -155,11 +155,21 @@ function LoginForm({ next }: { next: string }) {
     setError('');
     setBusy(true);
     try {
+      setBlocked(null);
       const u = await login(email, password);
-      // Partner accounts are kept out of the customer area: they sign in through the Partner portal.
-      if (u.isPartner && !next.startsWith('/partner') && u.role !== 'admin') {
+      // One account = one area. Admin accounts only open the admin dashboard, partner accounts only the
+      // partner portal, customer accounts only the customer area.
+      const want = next.startsWith('/admin') ? 'admin' : next.startsWith('/partner') ? 'partner' : 'customer';
+      const is = accountArea(u);
+      let stop: { text: string; to?: string; link?: string } | null = null;
+      if (want === 'admin' && is !== 'admin') stop = { text: 'This is not an admin account. The admin dashboard is only for the Mountain Planet team.' };
+      else if (want === 'partner' && is === 'admin') stop = { text: 'This is an admin account. Admin accounts can’t use the Partner portal —', to: '/login?next=/admin', link: 'open the admin dashboard' };
+      else if (want === 'partner' && is === 'customer' && (u.bookings ?? 0) > 0) stop = { text: 'This is a traveller account. To list a hotel or homestay, please create a separate partner account with your business email —', to: '/register?next=/partner', link: 'create a partner account' };
+      else if (want === 'customer' && is === 'partner') stop = { text: 'This is a partner (hotel / homestay) account. Partner accounts can’t use the customer area — please', to: '/login?next=/partner', link: 'log in to the Partner portal' };
+      else if (want === 'customer' && is === 'admin') stop = { text: 'This is an admin account. Admin accounts can’t use the customer area — please', to: '/login?next=/admin', link: 'open the admin dashboard' };
+      if (stop) {
         await logout();
-        setPartnerBlocked(true);
+        setBlocked(stop);
         return;
       }
       navigate(next, { replace: true });
@@ -177,7 +187,7 @@ function LoginForm({ next }: { next: string }) {
       <PasswordField id="login-password" label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
       <div className="text-right"><Link to="/forgot-password" className="text-sm font-semibold text-[#1A5FA8] hover:underline">Forgot your password?</Link></div>
       {error && <Alert>{error}</Alert>}
-      {partnerBlocked && <Alert>This is a partner (hotel / homestay) account. Partner accounts can’t use the customer area — please <Link to="/login?next=/partner" className="font-bold underline" onClick={() => setPartnerBlocked(false)}>log in to the Partner portal</Link>.</Alert>}
+      {blocked && <Alert>{blocked.text}{blocked.to && <> <Link to={blocked.to} className="font-bold underline" onClick={() => setBlocked(null)}>{blocked.link}</Link>.</>}</Alert>}
       <Submit busy={busy}>Log in</Submit>
     </form>
   );

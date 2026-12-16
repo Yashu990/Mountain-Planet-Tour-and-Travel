@@ -11,6 +11,7 @@ import { InfoIcon, ShieldCheckIcon } from '@/components/icons';
 
 export default function StaffLogin() {
   const auth = useAuth();
+  const { signOut } = auth;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,8 +24,12 @@ export default function StaffLogin() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the profile arriving after sign-in
     setWaiting(false);
     if (auth.isAdmin) router.replace('/admin');
-    else setError('This account isn’t a staff account. Ask your manager to give it staff access in Supabase.');
-  }, [waiting, auth.user, auth.profile, auth.isAdmin]);
+    else {
+      // One account = one area: customer and partner accounts can't use the Staff panel.
+      void signOut();
+      setError('This isn’t a staff account. The Staff panel is only for the Mountain Planet team.');
+    }
+  }, [waiting, auth.user, auth.profile, auth.isAdmin, signOut]);
 
   const submit = async () => {
     setError('');

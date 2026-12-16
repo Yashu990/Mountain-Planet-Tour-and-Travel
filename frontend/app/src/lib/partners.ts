@@ -197,6 +197,21 @@ export async function reviewPartner(id: string, decision: 'approved' | 'rejected
   await supabase.functions.invoke('partner-status-email', { body: { kind: 'partner', id } }).catch(() => undefined);
 }
 
+/**
+ * One account = one area. Role of the signed-in account (admin → Staff panel, partner → Partner portal,
+ * customer → customer area) and how many customer bookings it has.
+ */
+export async function myAccount(): Promise<{ role: 'admin' | 'partner' | 'customer'; bookings: number }> {
+  if (!supabase) return { role: 'customer', bookings: 0 };
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return { role: 'customer', bookings: 0 };
+  const [{ data: role }, { count }] = await Promise.all([
+    supabase.rpc('my_account_role'),
+    supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('user_id', u.user.id),
+  ]);
+  return { role: role === 'admin' || role === 'partner' ? role : 'customer', bookings: count ?? 0 };
+}
+
 /** True when the signed-in account is a hotel / homestay partner (they are kept out of the customer area). */
 export async function isPartnerAccount(): Promise<boolean> {
   if (!supabase) return false;

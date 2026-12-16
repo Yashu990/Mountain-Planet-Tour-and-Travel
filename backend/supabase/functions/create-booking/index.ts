@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
   for (let attempt = 0; attempt < 4 && !saved; attempt++) {
     const { data, error } = await admin.from('bookings').insert({ ...row, reference: ref(kind) }).select('id, reference').single();
     if (!error) saved = data;
-    else if (/partner account/i.test(error.message)) return json({ error: error.message }, 403);
+    else if (/(partner|admin) account/i.test(error.message)) return json({ error: error.message }, 403);
     else if (error.code !== '23505') {
       console.error('insert booking failed', error);
       return json({ error: 'Could not save your booking. Please try again.' }, 500);

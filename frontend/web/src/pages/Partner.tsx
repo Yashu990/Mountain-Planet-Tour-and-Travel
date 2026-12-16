@@ -37,6 +37,9 @@ export default function PartnerPage() {
   if (!enabled) return <Navigate to="/" replace />;
   if (loading || (user && partner === undefined)) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="h-8 w-8 animate-spin text-[#1A5FA8]" /></div>;
   if (!user) return <Landing />;
+  // One account = one area: admins use the admin dashboard; traveller accounts with bookings need a separate partner account.
+  if (user.role === 'admin') return <Navigate to="/admin" replace />;
+  if (!partner && (user.bookings ?? 0) > 0) return <WrongAccount />;
   if (!partner && !starting) return <Landing loggedIn />;
 
   return (
@@ -171,6 +174,23 @@ function StartForm({ onStarted, onCancel }: { onStarted: () => void; onCancel: (
         ))}
       </ul>
     </aside>
+    </div>
+  );
+}
+
+/** Signed in with a traveller account that already has bookings: partners need their own business account. */
+function WrongAccount() {
+  const { logout } = useAuth();
+  return (
+    <div className="mx-auto max-w-lg px-4 py-20">
+      <div className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-line">
+        <h1 className="text-xl font-bold text-ink">This is a traveller account</h1>
+        <p className="mt-2 text-ink-soft">You have bookings on this account, so it stays a customer account. To list a hotel or homestay, please create a separate partner account with your business email.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button type="button" onClick={async () => { await logout(); window.location.href = '/register?next=/partner'; }} className="rounded-lg bg-[#1A5FA8] px-4 py-2.5 text-sm font-bold text-white">Log out and create a partner account</button>
+          <Link to="/account" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-ink ring-1 ring-line">Back to my account</Link>
+        </div>
+      </div>
     </div>
   );
 }

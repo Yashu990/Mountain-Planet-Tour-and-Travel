@@ -183,6 +183,7 @@ function RoomBookingCard({ stay, rooms }: { stay: Stay; rooms: StayRoom[] }) {
     );
   }
 
+  if (user?.role === 'admin') return <div className="rounded-2xl bg-white p-5 text-sm text-ink-soft shadow-card ring-1 ring-line"><b className="block text-ink">You’re signed in as an admin</b>Admin accounts can’t make customer bookings. Use a personal account to book, or <a href="/admin" className="font-semibold text-[#1A5FA8] underline">go to the admin dashboard</a>.</div>;
   if (user?.isPartner) return <div className="rounded-2xl bg-white p-5 text-sm text-ink-soft shadow-card ring-1 ring-line"><b className="block text-ink">You’re signed in as a partner</b>Partner (hotel / homestay) accounts can’t make customer bookings. Use a personal account to book, or <a href="/partner" className="font-semibold text-[#1A5FA8] underline">go to your Partner portal</a>.</div>;
   return (
     <div className={card}>

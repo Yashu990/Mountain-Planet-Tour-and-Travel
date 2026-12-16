@@ -6,7 +6,10 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseEnabled, siteUrl, errorText } from './supabase';
 
-export interface User { id: string; email: string; name: string; phone: string; country: string; createdAt: string; avatarUrl?: string; role?: 'customer' | 'admin'; /** Hotel / homestay partner account (kept out of the customer area). */ isPartner?: boolean }
+export interface User { id: string; email: string; name: string; phone: string; country: string; createdAt: string; avatarUrl?: string; role?: 'customer' | 'admin'; /** Hotel / homestay partner account (kept out of the customer area). */ isPartner?: boolean; /** Number of customer bookings on this account. */ bookings?: number }
+
+/** One account = one area: admin → /admin, partner → /partner, everyone else → the customer area. */
+export const accountArea = (u: User | null | undefined): 'admin' | 'partner' | 'customer' => (u?.role === 'admin' ? 'admin' : u?.isPartner ? 'partner' : 'customer');
 
 export class AuthError extends Error {}
 
@@ -34,9 +37,10 @@ const Ctx = createContext<AuthValue | null>(null);
 async function loadUser(session: Session | null): Promise<User | null> {
   if (!session?.user || !supabase) return null;
   const u = session.user;
-  const [{ data: p }, { data: partner }] = await Promise.all([
+  const [{ data: p }, { data: partner }, { count }] = await Promise.all([
     supabase.from('profiles').select('full_name, phone, country, avatar_url, role').eq('id', u.id).maybeSingle(),
     supabase.from('partners').select('id').eq('owner_id', u.id).maybeSingle(),
+    supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('user_id', u.id),
   ]);
   return {
     id: u.id,
@@ -48,6 +52,7 @@ async function loadUser(session: Session | null): Promise<User | null> {
     avatarUrl: (p?.avatar_url as string) ?? undefined,
     role: (p?.role as 'customer' | 'admin') ?? 'customer',
     isPartner: !!partner,
+    bookings: count ?? 0,
   };
 }
 

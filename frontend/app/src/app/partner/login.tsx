@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors, space, type } from '@/theme';
 import { useAuth } from '@/lib/auth';
+import { myAccount } from '@/lib/partners';
 import { Callout, Field, Gutter, Kicker, PrimaryButton, Screen, TextButton } from '@/components/ui';
 import { Segmented } from '@/components/form';
 import { BackHeader } from '@/components/BackHeader';
@@ -38,6 +39,16 @@ export default function PartnerLogin() {
         }
       } else {
         await auth.signIn(email.trim(), password);
+        // One account = one area: admin accounts and traveller accounts with bookings can't use the Partner portal.
+        const me = await myAccount();
+        if (me.role === 'admin') {
+          await auth.signOut();
+          throw new Error('This is an admin account. Please use Staff login (menu → Staff login).');
+        }
+        if (me.role === 'customer' && me.bookings > 0) {
+          await auth.signOut();
+          throw new Error('This is a traveller account with bookings. To list a hotel or homestay, please create a separate partner account with your business email.');
+        }
       }
       router.replace('/partner');
     } catch (e) {
