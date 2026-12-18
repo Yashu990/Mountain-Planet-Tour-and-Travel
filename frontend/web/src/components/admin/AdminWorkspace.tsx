@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
-  LayoutDashboard, Building2, FileCheck2, Hotel, CalendarCheck2, Users, Wallet, Star, Search, Bell, Menu, X, ExternalLink, LogOut, ChevronDown, RefreshCw, ShieldCheck,
+  LayoutDashboard, BarChart3, Building2, FileCheck2, Hotel, CalendarCheck2, Users, Wallet, Star, Search, Bell, Menu, X, ExternalLink, LogOut, ChevronDown, RefreshCw, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useBareChrome } from '../../lib/chrome';
@@ -18,6 +18,7 @@ import Listings from './ws/Listings';
 import Bookings from './ws/Bookings';
 import UsersPage from './ws/Users';
 import Finance from './ws/Finance';
+import Analytics from './ws/Analytics';
 import Reviews from './ws/Reviews';
 
 const NAV: { id: Page; label: string; I: typeof LayoutDashboard }[] = [
@@ -28,6 +29,7 @@ const NAV: { id: Page; label: string; I: typeof LayoutDashboard }[] = [
   { id: 'bookings', label: 'All Bookings', I: CalendarCheck2 },
   { id: 'users', label: 'Users & Guests', I: Users },
   { id: 'finance', label: 'Financials & Payouts', I: Wallet },
+  { id: 'analytics', label: 'Sales & Analytics', I: BarChart3 },
   { id: 'reviews', label: 'Reviews & Moderation', I: Star },
 ];
 
@@ -55,6 +57,7 @@ export default function AdminWorkspace() {
           {page === 'bookings' && <Bookings />}
           {page === 'users' && <UsersPage />}
           {page === 'finance' && <Finance />}
+          {page === 'analytics' && <Analytics />}
           {page === 'reviews' && <Reviews />}
         </div>
       </Shell>

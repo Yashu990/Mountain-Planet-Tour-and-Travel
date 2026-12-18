@@ -6,7 +6,7 @@ import type { AdminBooking, AdminListing, AdminPartner, AdminReview, AdminStory 
 import type { PartnerDoc } from '../../../lib/partner';
 
 export type AdminDoc = PartnerDoc & { partner_id: string };
-export type Page = 'overview' | 'partners' | 'documents' | 'listings' | 'bookings' | 'users' | 'finance' | 'reviews';
+export type Page = 'overview' | 'partners' | 'documents' | 'listings' | 'bookings' | 'users' | 'finance' | 'analytics' | 'reviews';
 
 export interface AdminUser {
   id: string; email: string; full_name: string | null; phone: string | null; country: string | null; role: string;
