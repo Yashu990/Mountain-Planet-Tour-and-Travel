@@ -1,78 +1,85 @@
-// Staff: partner applications by status.
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { colors, space, type } from '@/theme';
+// Admin: hotel and homestay partners, from onboarding draft to live listing.
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { colors } from '@/theme';
 import { useAuth } from '@/lib/auth';
-import { KIND_LABEL, listPartners, STATUS_TEXT, type Partner, type PartnerStatus } from '@/lib/partners';
-import { Card, Chip, ChipRow, Gutter, Kicker, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
+import { KIND_LABEL } from '@/lib/partners';
+import { badgesOf, dayOf, fmtDay, pid, useAdminData, type AdminListing, type AdminPartner } from '@/lib/adminData';
+import { AdminScreen } from '@/components/AdminScreen';
+import { Avatar, Btn, Chips, Kpi, KpiGrid, Panel, Pill, Row, k } from '@/components/partnerKit';
+import { BedIcon, CheckCircleIcon, ClockIcon, StorefrontIcon } from '@/components/icons';
 
-const FILTERS: (PartnerStatus | 'all')[] = ['submitted', 'approved', 'rejected', 'draft', 'all'];
-const LABEL: Record<PartnerStatus | 'all', string> = { submitted: 'To review', approved: 'Approved', rejected: 'Needs changes', draft: 'Not sent', suspended: 'Paused', all: 'All' };
+type F = 'review' | 'draft' | 'approved' | 'changes' | 'all';
+const match = (p: AdminPartner, f: F) =>
+  f === 'all' || (f === 'review' && p.status === 'submitted') || (f === 'draft' && p.status === 'draft')
+  || (f === 'approved' && p.status === 'approved') || (f === 'changes' && (p.status === 'rejected' || p.status === 'suspended'));
 
-export default function StaffPartners() {
-  const { isAdmin } = useAuth();
-  const [filter, setFilter] = useState<PartnerStatus | 'all'>('submitted');
-  const [rows, setRows] = useState<Partner[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+function partnerPill(p: AdminPartner, l?: AdminListing): [string, 'green' | 'amber' | 'red' | 'blue' | 'slate'] {
+  if (p.status === 'submitted') return ['Pending review', 'amber'];
+  if (p.status === 'draft') return ['Onboarding draft', 'slate'];
+  if (p.status === 'rejected') return ['Changes requested', 'red'];
+  if (p.status === 'suspended') return ['Suspended', 'red'];
+  if (l?.status === 'live') return ['Active', 'green'];
+  if (l?.status === 'pending') return ['Listing to approve', 'amber'];
+  if (l?.status === 'paused') return ['Delisted', 'slate'];
+  return ['Approved · no listing', 'blue'];
+}
 
-  const load = useCallback(async () => {
-    if (!isAdmin) return;
-    setLoading(true);
-    setError('');
-    try {
-      setRows(await listPartners(filter));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, isAdmin]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+export default function AdminPartners() {
+  const { isAdmin, user } = useAuth();
+  const d = useAdminData(!!user && isAdmin);
+  const [f, setF] = useState<F>('all');
+  const [q, setQ] = useState('');
+  const listingOf = useMemo(() => new Map(d.listings.map((l) => [l.partner_id, l])), [d.listings]);
+  const rows = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return d.partners.filter((p) => match(p, f) && (!s || [p.business_name, p.owner_name, p.city, p.email, p.phone].some((x) => x?.toLowerCase().includes(s))));
+  }, [d.partners, f, q]);
+  const n = (x: F) => d.partners.filter((p) => match(p, x)).length;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={false} tintColor={colors.primary} onRefresh={load} />}>
-      <BackHeader />
-      <Gutter style={{ marginTop: space.md }}>
-        <Kicker>Staff</Kicker>
-        <Text style={[type.displayMd, { marginTop: 6 }]}>Partner applications</Text>
-      </Gutter>
-      <ChipRow style={{ marginTop: space.md, flexGrow: 0 }}>
-        {FILTERS.map((f) => <Chip key={f} label={LABEL[f]} active={filter === f} onPress={() => setFilter(f)} />)}
-      </ChipRow>
-      {!isAdmin ? (
-        <Gutter style={{ marginTop: space.xl }}><Text style={type.bodyMd}>Staff only.</Text></Gutter>
-      ) : loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: space.xxl }} />
-      ) : error ? (
-        <Gutter style={{ marginTop: space.lg }}><Text style={[type.bodySm, { color: colors.destructive }]}>{error}</Text></Gutter>
-      ) : rows.length === 0 ? (
-        <Gutter style={{ marginTop: space.xl }}><Text style={[type.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>Nothing here right now.</Text></Gutter>
-      ) : (
-        <Gutter style={{ marginTop: space.lg, gap: space.md }}>
-          {rows.map((p) => (
-            <Pressable key={p.id} onPress={() => router.push({ pathname: '/admin/partner/[id]', params: { id: p.id } })} accessibilityRole="button">
-              <Card style={{ gap: 6 }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 }}>
-                  <Kicker>{KIND_LABEL[p.kind]} · {p.city ?? '—'}</Kicker>
-                  <Text style={[type.labelSm, { color: p.status === 'rejected' ? colors.destructive : colors.primary }]}>{STATUS_TEXT[p.status]}</Text>
+    <AdminScreen title="Hotel partners" sub="Applications, documents and listings for every partner." tab="partners" badges={badgesOf(d)} refreshing={d.refreshing} onRefresh={d.refresh}>
+      {!d.loaded ? <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} /> : (
+        <>
+          <KpiGrid>
+            <Kpi icon={ClockIcon} label="To review" value={String(n('review'))} note="Applications sent" onPress={() => setF('review')} />
+            <Kpi icon={StorefrontIcon} label="Onboarding" value={String(n('draft'))} note="Started, not sent yet" onPress={() => setF('draft')} />
+            <Kpi icon={CheckCircleIcon} label="Approved" value={String(n('approved'))} note={`${d.listings.filter((l) => l.status === 'live').length} listing(s) live`} onPress={() => setF('approved')} />
+            <Kpi icon={BedIcon} label="Listings to approve" value={String(d.listings.filter((l) => l.status === 'pending').length)} note="Open listings" onPress={() => router.push('/admin/listings')} />
+          </KpiGrid>
+          <TextInput value={q} onChangeText={setQ} placeholder="Search business, owner, city, phone…" placeholderTextColor={colors.onSurfaceVariant} style={[k.input, { marginBottom: 10 }]} autoCapitalize="none" />
+          <Chips value={f} onChange={setF} items={[
+            { id: 'all', label: `All (${n('all')})` }, { id: 'review', label: `To review (${n('review')})` }, { id: 'draft', label: `Drafts (${n('draft')})` },
+            { id: 'approved', label: `Approved (${n('approved')})` }, { id: 'changes', label: `Changes / paused (${n('changes')})` },
+          ]} />
+          <View style={{ height: 12 }} />
+          <Panel flush title={`${rows.length} partner${rows.length === 1 ? '' : 's'}`} action="Listings" onAction={() => router.push('/admin/listings')}>
+            {d.error ? <Text style={[k.meta, { color: colors.destructive, paddingHorizontal: 14 }]}>{d.error}</Text> : null}
+            {rows.length === 0 ? <Text style={[k.meta, { paddingHorizontal: 14, paddingBottom: 14 }]}>No partners match.</Text> : rows.map((p, i) => {
+              const l = listingOf.get(p.id);
+              const [label, tone] = partnerPill(p, l);
+              return (
+                <View key={p.id} style={{ paddingHorizontal: 14 }}>
+                  <Row first={i === 0} onPress={() => router.push({ pathname: '/admin/partner/[id]', params: { id: p.id } })}>
+                    <Avatar text={p.business_name.slice(0, 2).toUpperCase()} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={k.rowTitle} numberOfLines={1}>{p.business_name}</Text>
+                      <Text style={k.meta} numberOfLines={1}>{KIND_LABEL[p.kind]} · {p.city || 'City not added'} · {pid(p.id)}</Text>
+                      <Text style={k.meta} numberOfLines={1}>{p.owner_name || 'Owner not added'}{p.phone ? ` · ${p.phone}` : ''} · {fmtDay(dayOf(p.created_at))}</Text>
+                    </View>
+                    <Pill label={label} tone={tone} />
+                  </Row>
+                  {l && (l.status === 'pending' || l.status === 'draft') ? (
+                    <Btn label={l.status === 'pending' ? 'Review listing' : 'Review draft listing'} primary style={{ marginBottom: 10, alignSelf: 'flex-start' }}
+                      onPress={() => router.push({ pathname: '/admin/listing/[slug]', params: { slug: l.slug } })} />
+                  ) : null}
                 </View>
-                <Text style={type.headlineSm}>{p.business_name}</Text>
-                <Text style={[type.bodySm, { color: colors.onSurfaceVariant }]}>
-                  {p.owner_name ?? ''}{p.phone ? ` · ${p.phone}` : ''}{p.submitted_at ? ` · sent ${new Date(p.submitted_at).toLocaleDateString()}` : ''}
-                </Text>
-              </Card>
-            </Pressable>
-          ))}
-        </Gutter>
+              );
+            })}
+          </Panel>
+        </>
       )}
-    </Screen>
+    </AdminScreen>
   );
 }

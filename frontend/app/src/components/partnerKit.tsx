@@ -110,8 +110,9 @@ export function MiniBars({ data, height = 150 }: { data: { label: string; rev: n
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
-        {data.map((d, i) => <Text key={i} style={[k.axis, { flex: 1 }]} numberOfLines={1}>{i % every === 0 ? d.label : ''}</Text>)}
+      {/* labels are centred under their bar and may be wider than it, so long day labels aren't cut off */}
+      <View style={{ height: 16, marginTop: 6 }}>
+        {data.map((d, i) => (i % every === 0 ? <Text key={i} style={[k.axis, { position: 'absolute', width: 56, marginLeft: -28, left: `${((i + 0.5) / data.length) * 100}%` }]} numberOfLines={1}>{d.label}</Text> : null))}
       </View>
     </View>
   );

@@ -88,7 +88,8 @@ export default function PartnerHome({ inTab = false }: { inTab?: boolean }) {
         <Section>
           <Gutter style={{ gap: space.md }}>
             <PrimaryButton label="Create partner account" onPress={() => router.push({ pathname: '/partner/login', params: { mode: 'signup' } })} />
-            <SoftButton label="Partner sign in" onPress={() => router.push('/partner/login')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
+            <SoftButton label="Resume my application · sign in" onPress={() => router.push('/partner/login')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
+            <Text style={[type.bodySm, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>Already started? Sign in and continue where you stopped. Everything you entered is kept.</Text>
             <Text style={[type.bodySm, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>Cabs and trek operators: coming soon.</Text>
           </Gutter>
         </Section>

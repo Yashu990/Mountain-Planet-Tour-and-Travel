@@ -173,8 +173,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await need().auth.verifyOtp({ phone: phone.replace(/[^\d+]/g, ''), token: code.trim(), type: 'sms' });
       if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'That code is wrong or expired. Request a new one.' : friendly(error.message));
     },
-    profile,
-    isAdmin: profile?.role === 'admin',
+    // only the signed-in account's own profile counts (a previous account's profile can linger for a moment after switching)
+    profile: profile && profile.id === uid ? profile : null,
+    isAdmin: !!profile && profile.id === uid && profile.role === 'admin',
     async saveProfile(p) {
       const sb = need();
       if (!uid) throw new Error('Please sign in.');

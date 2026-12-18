@@ -1,8 +1,10 @@
 // Partner application: 1 Business · 2 Documents · 3 Bank · 4 Agreement → send for review.
-// Each step saves as a draft, so the partner can stop and continue later.
+// Each step saves as a draft, so the partner can stop and continue later. Typing is also saved automatically
+// (once the application exists) and a copy is kept on the phone, so a lost connection or the Back button never loses it.
 import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { colors, radius, space, type } from '@/theme';
 import { useAuth } from '@/lib/auth';
 import {
@@ -22,7 +24,7 @@ import {
 import { Callout, Card, Field, Gutter, Kicker, PrimaryButton, Screen, SoftButton } from '@/components/ui';
 import { Checkbox, Segmented } from '@/components/form';
 import { BackHeader } from '@/components/BackHeader';
-import { CheckCircleIcon, FilePdfIcon, ImageIcon, InfoIcon, TrashIcon, UploadSimpleIcon } from '@/components/icons';
+import { CheckCircleIcon, CloudSunIcon, FilePdfIcon, ImageIcon, InfoIcon, TrashIcon, UploadSimpleIcon, WarningCircleIcon } from '@/components/icons';
 
 type Step = 0 | 1 | 2 | 3;
 const STEPS = ['Business', 'Documents', 'Bank', 'Agreement'];
@@ -32,8 +34,12 @@ const empty: PartnerFields = {
   bank_name: '', bank_account_name: '', bank_account_number: '', bank_branch: '',
 };
 
+const same = (a: PartnerFields, b: PartnerFields) => (Object.keys(empty) as (keyof PartnerFields)[]).every((k) => String(a[k] ?? '') === String(b[k] ?? ''));
+const localKey = (uid: string) => `mpn-partner-apply-${uid}`;
+type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'local';
+
 export default function PartnerApply() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const { partner, docs, loading, refresh } = useMyPartner(user?.id);
   const [step, setStep] = useState<Step>(0);
   const [f, setF] = useState<PartnerFields>(empty);
@@ -42,26 +48,69 @@ export default function PartnerApply() {
   const [uploading, setUploading] = useState<DocType | null>(null);
   const [error, setError] = useState('');
   const [agree, setAgree] = useState(false);
+  const [lastSaved, setLastSaved] = useState<PartnerFields>(empty);
+  const [restored, setRestored] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
-  // Fill the form once from the saved draft.
+  // Fill the form once from the saved draft, then bring back anything typed on this phone that wasn't saved yet.
   useEffect(() => {
-    if (loading || loaded) return;
+    if (loading || loaded || !user) return;
     const src = partner ?? null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydrate from the saved draft
-    setF((cur) => ({
-      ...cur,
+    const saved = {
+      ...empty,
       ...(src ? Object.fromEntries(Object.keys(empty).map((k) => [k, (src as unknown as Record<string, unknown>)[k] ?? (empty as unknown as Record<string, unknown>)[k]])) : {}),
-      owner_name: src?.owner_name ?? String(user?.user_metadata?.full_name ?? ''),
-      email: src?.email ?? user?.email ?? '',
-    }) as PartnerFields);
-    setLoaded(true);
+      owner_name: src?.owner_name ?? String(user.user_metadata?.full_name ?? ''),
+      email: src?.email ?? user.email ?? '',
+    } as PartnerFields;
+    let alive = true;
+    AsyncStorage.getItem(localKey(user.id)).catch(() => null).then((raw) => {
+      if (!alive) return;
+      let local: { f?: PartnerFields; step?: number } = {};
+      try { local = raw ? JSON.parse(raw) : {}; } catch { local = {}; }
+      const merged = local.f ? { ...saved, ...local.f } : saved;
+      setF(merged);
+      setLastSaved(saved);
+      setRestored(!!local.f && !same(merged, saved));
+      if (src && typeof local.step === 'number' && local.step >= 0 && local.step <= 3) setStep(local.step as Step);
+      setLoaded(true);
+    });
+    return () => { alive = false; };
   }, [loading, loaded, partner, user]);
 
-  if (!user) {
-    router.replace('/partner');
-    return null;
-  }
-  const locked = partner && !['draft', 'rejected'].includes(partner.status);
+  const locked = !!partner && !['draft', 'rejected'].includes(partner.status);
+  const dirty = loaded && !locked && !same(f, lastSaved);
+  const state: SaveState = !dirty ? 'saved' : !partner ? 'local' : saving ? 'saving' : failed ? 'error' : 'pending';
+
+  // keep a copy on this phone while something isn't saved yet (and remember the step)
+  useEffect(() => {
+    if (!loaded || !user || locked) return;
+    AsyncStorage.setItem(localKey(user.id), JSON.stringify(dirty ? { f, step } : { step })).catch(() => {});
+  }, [f, step, dirty, loaded, locked, user]);
+
+  // once the application exists, save typing automatically a moment after it stops (and retry if the internet drops)
+  useEffect(() => {
+    if (!dirty || !partner || !user || f.business_name.trim().length < 2) return;
+    const snapshot = f;
+    const t = setTimeout(async () => {
+      setSaving(true);
+      try {
+        await savePartner(user.id, partner, snapshot);
+        setLastSaved(snapshot);
+        setFailed(false);
+      } catch {
+        setFailed(true);
+        setTimeout(() => setRetry((n) => n + 1), 10000);
+      } finally {
+        setSaving(false);
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [f, dirty, partner, user, retry]);
+
+  if (!ready) return null;
+  if (!user) return <Redirect href="/partner" />;
   const set = <K extends keyof PartnerFields>(k: K, v: PartnerFields[K]) => setF((cur) => ({ ...cur, [k]: v }));
 
   const save = async (fields: Partial<PartnerFields>, next?: Step) => {
@@ -69,6 +118,7 @@ export default function PartnerApply() {
     setBusy(true);
     try {
       await savePartner(user.id, partner, fields);
+      setLastSaved((cur) => ({ ...cur, ...fields }) as PartnerFields);
       await refresh();
       if (next !== undefined) setStep(next);
     } catch (e) {
@@ -112,6 +162,7 @@ export default function PartnerApply() {
     setBusy(true);
     try {
       await submitPartnerApplication();
+      await AsyncStorage.removeItem(localKey(user.id)).catch(() => {});
       await refresh();
       router.replace('/partner');
     } catch (e) {
@@ -134,6 +185,12 @@ export default function PartnerApply() {
             ))}
           </View>
         </Gutter>
+
+        {!locked && loaded && (partner || dirty) ? (
+          <Gutter style={{ marginTop: space.md }}>
+            <SaveBar state={state} restored={restored && dirty} />
+          </Gutter>
+        ) : null}
 
         {locked ? (
           <Gutter style={{ marginTop: space.lg }}>
@@ -248,5 +305,22 @@ export default function PartnerApply() {
         </Gutter>
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Always-visible save status, so partners know their typing is safe. */
+function SaveBar({ state, restored }: { state: SaveState; restored: boolean }) {
+  const v = {
+    saved: { I: CheckCircleIcon, bg: '#ECFDF3', fg: '#15803D', t: 'All changes saved. You can close the app and continue any time from Partner.' },
+    pending: { I: CloudSunIcon, bg: colors.surfaceAlt, fg: colors.onSurfaceVariant, t: 'Saving your changes automatically…' },
+    saving: { I: CloudSunIcon, bg: colors.surfaceAlt, fg: colors.onSurfaceVariant, t: 'Saving…' },
+    error: { I: WarningCircleIcon, bg: '#FFF7E6', fg: '#92400E', t: 'Could not save right now (no internet?). Your typing is kept on this phone and we will try again.' },
+    local: { I: CheckCircleIcon, bg: colors.surfaceAlt, fg: colors.onSurfaceVariant, t: 'Kept on this phone. Tap Save and continue to start your application.' },
+  }[state];
+  return (
+    <View accessibilityRole="summary" style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: v.bg, borderRadius: radius.md, padding: 12 }}>
+      <v.I size={18} color={v.fg} weight="fill" />
+      <Text style={[type.bodySm, { color: v.fg, flex: 1 }]}>{v.t}{restored ? ' We brought back what you typed last time.' : ''}</Text>
+    </View>
   );
 }

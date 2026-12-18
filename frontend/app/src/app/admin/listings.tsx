@@ -1,14 +1,15 @@
 // Staff: partner listings by status.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { colors, radius, space, type } from '@/theme';
 import { useAuth } from '@/lib/auth';
 import { LISTING_STATUS, listListings, type Listing, type ListingStatus } from '@/lib/listings';
 import { useCurrency } from '@/lib/currency';
-import { Card, Chip, ChipRow, Gutter, Kicker, Screen } from '@/components/ui';
-import { BackHeader } from '@/components/BackHeader';
+import { Card, Kicker } from '@/components/ui';
+import { AdminScreen } from '@/components/AdminScreen';
+import { Chips } from '@/components/partnerKit';
 
 const FILTERS: (ListingStatus | 'all')[] = ['pending', 'live', 'rejected', 'paused', 'draft', 'all'];
 const LABEL: Record<ListingStatus | 'all', string> = { pending: 'To review', live: 'Live', rejected: 'Needs changes', paused: 'Paused', draft: 'Drafts', all: 'All' };
@@ -40,28 +41,19 @@ export default function StaffListings() {
   );
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={false} tintColor={colors.primary} onRefresh={load} />}>
-      <BackHeader />
-      <Gutter style={{ marginTop: space.md }}>
-        <Kicker>Staff</Kicker>
-        <Text style={[type.displayMd, { marginTop: 6 }]}>Partner listings</Text>
-      </Gutter>
-      <ChipRow style={{ marginTop: space.md, flexGrow: 0 }}>
-        {FILTERS.map((f) => <Chip key={f} label={LABEL[f]} active={filter === f} onPress={() => setFilter(f)} />)}
-      </ChipRow>
-      {!isAdmin ? (
-        <Gutter style={{ marginTop: space.xl }}><Text style={type.bodyMd}>Staff only.</Text></Gutter>
-      ) : loading ? (
+    <AdminScreen title="Property listings" sub="Approve new listings and drafts, or pause a live one." tab="partners" back onRefresh={load}>
+      <Chips value={filter} onChange={setFilter} items={FILTERS.map((f) => ({ id: f, label: LABEL[f] }))} />
+      {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: space.xxl }} />
       ) : error ? (
-        <Gutter style={{ marginTop: space.lg }}><Text style={[type.bodySm, { color: colors.destructive }]}>{error}</Text></Gutter>
+        <View style={{ marginTop: space.lg }}><Text style={[type.bodySm, { color: colors.destructive }]}>{error}</Text></View>
       ) : rows.length === 0 ? (
-        <Gutter style={{ marginTop: space.xl }}><Text style={[type.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>Nothing here right now.</Text></Gutter>
+        <View style={{ marginTop: space.xl }}><Text style={[type.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>Nothing here right now.</Text></View>
       ) : (
-        <Gutter style={{ marginTop: space.lg, gap: space.md }}>
+        <View style={{ marginTop: space.lg, gap: space.md }}>
           {rows.map((l) => (
             <Pressable key={l.slug} onPress={() => router.push({ pathname: '/admin/listing/[slug]', params: { slug: l.slug } })} accessibilityRole="button">
-              <Card style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
+              <Card style={{ flexDirection: 'row', gap: 12, padding: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border }}>
                 {l.images[0] ? <Image source={{ uri: l.images[0] }} style={{ width: 72, height: 72, borderRadius: radius.md }} contentFit="cover" /> : null}
                 <View style={{ flex: 1, gap: 4 }}>
                   <Kicker>{l.kind === 'homestay' ? 'Homestay' : 'Hotel'} · {l.city}</Kicker>
@@ -73,8 +65,8 @@ export default function StaffListings() {
               </Card>
             </Pressable>
           ))}
-        </Gutter>
+        </View>
       )}
-    </Screen>
+    </AdminScreen>
   );
 }
