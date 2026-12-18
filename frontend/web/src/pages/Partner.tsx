@@ -95,7 +95,6 @@ function Landing({ loggedIn = false }: { loggedIn?: boolean }) {
   );
   return (
     <div className="-mb-24 bg-[#F5F8FB] pb-24">
-      <ExitBar label="Partner with us" />
       <PageBand title="Partner with Mountain Planet" sub="List your hotel, lodge or homestay, or join as a transport or trekking partner. Free to join." crumbs={[{ label: 'Partner with us' }]}>
         <div className="mt-5">{cta}</div>
       </PageBand>
