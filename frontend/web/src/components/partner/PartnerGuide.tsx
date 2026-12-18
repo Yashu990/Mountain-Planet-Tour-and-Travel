@@ -18,18 +18,19 @@ export function Journey() {
     <section aria-labelledby="journey-title" className="rounded-2xl bg-white p-6 shadow-card ring-1 ring-line sm:p-8">
       <h2 id="journey-title" className="text-[22px] font-bold text-ink sm:text-[26px]">How it works</h2>
       <p className="mt-1 text-ink-soft">Six simple steps from sign-up to your first booking.</p>
-      <ol className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {STEPS.map(({ I, h, p, time }, i) => (
-          <li key={h} className="relative flex gap-4 rounded-xl border border-line p-5">
-            <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#2A86D6] to-[#1A5FA8] text-white">
-              <I className="h-5 w-5" />
-              <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-[#EE6A12] text-[12px] font-bold text-white ring-2 ring-white">{i + 1}</span>
-            </span>
-            <span>
-              <b className="block text-ink">{h}</b>
-              <span className="mt-1 block text-[14px] text-ink-soft">{p}</span>
+          <li key={h} className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
+            <img src={`/img/partner/step-${i + 1}.webp`} alt="" width={184} height={218} loading="lazy" className="h-44 w-full object-cover" />
+            <div className="px-4 pb-5">
+              <span className="relative -mt-7 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-b from-[#2A86D6] to-[#1A5FA8] text-white ring-4 ring-white">
+                <I className="h-6 w-6" />
+                <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-[#EE6A12] text-[12px] font-bold text-white ring-2 ring-white">{i + 1}</span>
+              </span>
+              <b className="mt-3 block text-[17px] leading-snug text-ink">{h}</b>
               <span className="mt-2 inline-block rounded-md bg-[#EEF6FD] px-2 py-0.5 text-[12px] font-semibold text-[#1A5FA8]">{time}</span>
-            </span>
+              <span className="mt-2 block text-[14px] text-ink-soft">{p}</span>
+            </div>
           </li>
         ))}
       </ol>
@@ -67,26 +68,29 @@ export function Checklist({ initial = 'hotel' }: { initial?: PartnerKind }) {
         ))}
       </div>
       <div className={`mt-6 grid gap-5 ${lists ? 'lg:grid-cols-4 md:grid-cols-2' : 'md:grid-cols-3'}`}>
-        <List I={FileText} title="Documents to upload" sub="JPG, PNG or PDF, up to 10 MB each"
+        <List I={FileText} img={1} title="Documents to upload" sub="JPG, PNG or PDF, up to 10 MB each"
           items={[...docs.map((d) => d.label), `${DOC_LABELS.bank_proof} (optional)`]} />
-        <List I={ClipboardList} title="Business details" items={DETAILS} />
-        <List I={Landmark} title="For your payments" items={BANK} />
-        {lists && <List I={ImageIcon} title="For your listing" sub="After you are approved" items={LISTING} />}
+        <List I={ClipboardList} img={2} title="Business details" items={DETAILS} />
+        <List I={Landmark} img={3} title="For your payments" items={BANK} />
+        {lists && <List I={ImageIcon} img={4} title="For your listing" sub="After you are approved" items={LISTING} />}
       </div>
       {!lists && <p className="mt-4 rounded-xl bg-[#F5FAFF] p-4 text-sm text-ink-soft ring-1 ring-[#2A86D6]/20">Transport and trekking partners do not need a listing page: once approved, our team sends you bookings directly.</p>}
     </section>
   );
 }
 
-function List({ I, title, sub, items }: { I: typeof FileText; title: string; sub?: string; items: string[] }) {
+function List({ I, img, title, sub, items }: { I: typeof FileText; img: number; title: string; sub?: string; items: string[] }) {
   return (
-    <div className="rounded-xl bg-[#F8FAFC] p-5 ring-1 ring-line">
-      <I className="h-6 w-6 text-[#2A86D6]" />
-      <h3 className="mt-2 font-bold text-ink">{title}</h3>
-      {sub && <p className="text-[13px] text-muted">{sub}</p>}
-      <ul className="mt-3 space-y-2">
-        {items.map((t) => <li key={t} className="flex gap-2 text-[14px] text-ink"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{t}</li>)}
-      </ul>
+    <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
+      <img src={`/img/partner/check-${img}.webp`} alt="" width={316} height={166} loading="lazy" className="h-40 w-full object-cover" />
+      <div className="px-5 pb-5">
+        <span className="relative -mt-7 grid h-14 w-14 place-items-center rounded-xl bg-white shadow-card ring-1 ring-line"><I className="h-6 w-6 text-[#1A5FA8]" /></span>
+        <h3 className="mt-3 text-[18px] font-bold text-ink">{title}</h3>
+        {sub && <p className="mt-1 inline-block rounded-md bg-[#EEF6FD] px-2 py-0.5 text-[12px] font-semibold text-[#1A5FA8]">{sub}</p>}
+        <ul className="mt-3 space-y-2">
+          {items.map((t) => <li key={t} className="flex gap-2 text-[14px] text-ink"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{t}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

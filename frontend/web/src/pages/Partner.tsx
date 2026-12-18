@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Hotel, House, Car, Mountain, Clock, ShieldAlert, CheckCircle2, Percent, CalendarCheck2, TrendingUp, RotateCcw } from 'lucide-react';
+import { Loader2, Hotel, House, Car, Mountain, Clock, ShieldAlert, CheckCircle2, Percent, CalendarCheck2, TrendingUp, RotateCcw, ChevronRight } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { myPartner, startApplication, requiredDocs, type Partner, type PartnerKind } from '../lib/partner';
 import { errorText } from '../lib/supabase';
@@ -95,9 +95,19 @@ function Landing({ loggedIn = false }: { loggedIn?: boolean }) {
   );
   return (
     <div className="-mb-24 bg-[#F5F8FB] pb-24">
-      <PageBand title="Partner with Mountain Planet" sub="List your hotel, lodge or homestay, or join as a transport or trekking partner. Free to join." crumbs={[{ label: 'Partner with us' }]}>
-        <div className="mt-5">{cta}</div>
-      </PageBand>
+      <section className="relative isolate overflow-hidden bg-[#0B2F66] text-white">
+        <img src="/img/partner/hero.webp" alt="" width={1603} height={608} fetchPriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover object-[70%_center]" />
+        {/* keeps the text readable over the photo: solid on phones, fading to the right on wider screens */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[#0B2F66]/75 md:bg-transparent md:bg-gradient-to-r md:from-[#0B2F66] md:via-[#0B2F66]/70 md:to-transparent" />
+        <div className={`${wrap} flex min-h-[340px] flex-col justify-center py-10 sm:min-h-[400px]`}>
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[13px] text-white/80">
+            <Link to="/" className="hover:text-white">Home</Link><ChevronRight className="h-3.5 w-3.5" /><span aria-current="page" className="font-semibold text-white">Partner with us</span>
+          </nav>
+          <h1 className="mt-3 max-w-xl text-[30px] font-bold leading-tight tracking-tight sm:text-[42px]">Partner with Mountain Planet</h1>
+          <p className="mt-2 max-w-lg text-[16px] text-white/90">List your hotel, lodge or homestay, or join as a transport or trekking partner. Free to join.</p>
+          <div className="mt-6">{cta}</div>
+        </div>
+      </section>
       <div className={`${wrap} mt-8 space-y-6`}>
         <ul className="grid gap-4 sm:grid-cols-3">
           {perks.map(({ I, h, p }) => (
