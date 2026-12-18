@@ -2,20 +2,30 @@
    top properties and the booking funnel. Every number is computed from the live bookings table.
    Hotel stays are priced in NPR; tours / treks are in US$, so money charts use NPR hotel sales and the
    channel split uses booking counts (no currency mixing). */
-import { useMemo, useState } from 'react';
-import { Wallet, TrendingUp, Repeat2, Receipt, Download, Table2, BarChart3 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../../lib/supabase';
+import { Wallet, TrendingUp, Repeat2, Users, Download, Table2, BarChart3 } from 'lucide-react';
 import { useAdmin, live, isStay } from './data';
 import { phaseOf, usdOf } from './bits';
-import { Btn, Card, Empty, Kpi, KpiRow, PageHeader, Select, Tabs, Td, Th, downloadCsv, fmt, money, pct, short, shift, today } from './kit';
+import { Btn, Card, Empty, Kpi, KpiRow, PageHeader, Select, Spark, Tabs, Td, Th, downloadCsv, fmt, money, pct, short, shift, today } from './kit';
 import type { AdminBooking } from '../../../lib/admin';
 
 /* Validated categorical order (dataviz reference palette, light): blue, orange, aqua, yellow. */
 const S1 = '#257de0';
 const S2 = '#f47230';
 const CH = ['#257de0', '#f47230', '#00b894', '#f2a600'];
-const FUNNEL = ['#0e3d7e', '#2370cd', '#519ced', '#84b9f3'];
+const FUNNEL = ['#0e3d7e', '#0f4a96', '#1757ac', '#2370cd', '#519ced', '#84b9f3'];
+
+interface VisitStats {
+  views: number; visits: number; browsed: number; property: number; tour: number; web: number; app: number;
+  daily: { day: string; visits: number; views: number }[];
+  pages: { path: string; kind: string; views: number; visits: number }[];
+  referrers: { referrer: string; visits: number }[];
+}
 
 type Gran = 'day' | 'week' | 'month';
+/** Visit tracking started this day; visit-based ratios only use bookings made since then. */
+const TRACK_FROM = '2026-12-18';
 const PERIODS = [
   { value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' },
   { value: '365', label: 'Last 12 months' },
@@ -32,12 +42,21 @@ export default function Analytics() {
   const [days, setDays] = useState('30');
   const [gran, setGran] = useState<Gran>('day');
   const [asTable, setAsTable] = useState(false);
+  const [vs, setVs] = useState<VisitStats | null>(null);
+  const [vsPrev, setVsPrev] = useState<VisitStats | null>(null);
   const n = Number(days);
   const t = today();
   const from = shift(t, -(n - 1));
   const prevFrom = shift(from, -n);
   const inP = (b: AdminBooking) => dayOf(b) >= from && dayOf(b) <= t;
   const inPrev = (b: AdminBooking) => dayOf(b) >= prevFrom && dayOf(b) < from;
+  useEffect(() => {
+    if (!supabase) return;
+    let alive = true;
+    const get = (a: string, b: string) => supabase!.rpc('admin_visit_stats', { from_day: a, to_day: b }).then(({ data }) => data as VisitStats | null);
+    void Promise.all([get(from, t), get(prevFrom, shift(from, -1))]).then(([a, b]) => { if (alive) { setVs(a); setVsPrev(b); } });
+    return () => { alive = false; };
+  }, [from, t, prevFrom]);
   const g = n <= 31 ? gran : gran === 'day' ? 'week' : gran;
 
   const cur = useMemo(() => bookings.filter(inP), [bookings, from]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,11 +113,14 @@ export default function Analytics() {
     return [...m.values()].sort((a, b) => b.gross - a.gross).slice(0, 6);
   }, [cur, listings]);  
 
+  const tracked = cur.filter((b) => dayOf(b) >= TRACK_FROM);
   const funnel = [
-    { label: 'Booking requests', n: cur.length },
-    { label: 'Hotel accepted / price sent', n: cur.filter((b) => b.partner_status === 'accepted' || ['quoted', 'accepted', 'paid', 'confirmed', 'completed'].includes(b.status)).length },
-    { label: 'Confirmed or paid', n: cur.filter(confirmedish).filter((b) => b.status !== 'cancelled').length },
-    { label: 'Stayed / trip completed', n: cur.filter((b) => phaseOf(b) === 'completed').length },
+    { label: 'Visits (website + app)', n: vs?.visits ?? 0 },
+    { label: 'Browsed hotels, tours or places', n: vs?.browsed ?? 0 },
+    { label: 'Opened a property or tour page', n: (vs?.property ?? 0) + (vs?.tour ?? 0) },
+    { label: 'Booking requests', n: tracked.length },
+    { label: 'Confirmed or paid', n: tracked.filter(confirmedish).filter((b) => b.status !== 'cancelled').length },
+    { label: 'Stayed / trip completed', n: tracked.filter((b) => phaseOf(b) === 'completed').length },
   ];
 
   const g0 = gross(cur), g1 = gross(prev);
@@ -113,8 +135,8 @@ export default function Analytics() {
       <KpiRow>
         <Kpi I={Wallet} label="Hotel gross sales" value={loaded ? money(g0) : '…'} valueSize="text-[24px]" delta={pct(g0, g1)} deltaLabel="vs previous period" />
         <Kpi I={TrendingUp} tone="text-emerald-600" label="Platform net sales" value={money(net(cur))} valueSize="text-[24px]" note={<>{g0 ? `${((net(cur) / g0) * 100).toFixed(1)}% take rate` : 'Commission on hotel stays'}{usd ? ` · + US$ ${Math.round(usd).toLocaleString('en-US')} tours & treks` : ''}</>} />
-        <Kpi I={Repeat2} label="Request → confirmed" value={cur.length ? `${conv(cur).toFixed(1)}%` : '—'} delta={prev.length ? conv(cur) - conv(prev) : null} deltaLabel="points vs previous" note={`${cur.length} request(s)`} />
-        <Kpi I={Receipt} label="Average hotel booking" value={money(aov(cur))} valueSize="text-[24px]" delta={aov(prev) ? pct(aov(cur), aov(prev)) : null} deltaLabel="vs previous" note={`${stays(cur).length} hotel booking(s)`} />
+        <Kpi I={Users} label="Visits" value={vs ? vs.visits.toLocaleString('en-IN') : '…'} delta={vs && vsPrev?.visits ? pct(vs.visits, vsPrev.visits) : null} deltaLabel="vs previous" note={vs ? `${vs.views.toLocaleString('en-IN')} page views · ${vs.web} website · ${vs.app} app` : 'Loading…'} extra={vs && vs.daily.length > 1 ? <Spark values={vs.daily.map((d) => d.visits)} color={S1} /> : undefined} />
+        <Kpi I={Repeat2} label="Visit → booking request" value={vs?.visits ? `${((tracked.length / vs.visits) * 100).toFixed(2)}%` : '—'} note={`${cur.length} request(s) · ${cur.length ? conv(cur).toFixed(0) : 0}% confirmed · avg hotel booking ${money(aov(cur))}`} />
       </KpiRow>
 
       <div className="grid gap-6 2xl:grid-cols-[1fr_440px]">
@@ -181,12 +203,33 @@ export default function Analytics() {
               {loaded && top.length === 0 && <Empty>No hotel sales in this period.</Empty>}
             </div>
           </Card>
+          <div className="grid gap-6 2xl:grid-cols-[1fr_300px]">
+            <Card title="Most visited pages" pad={false}>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px]">
+                  <thead className="border-y border-line bg-[#F9FAFC]"><tr><Th>Page</Th><Th right>Visits</Th><Th right>Page views</Th></tr></thead>
+                  <tbody className="divide-y divide-line">
+                    {(vs?.pages ?? []).map((p) => (
+                      <tr key={p.path} className="hover:bg-slate-50"><Td><a href={p.path} target="_blank" rel="noreferrer" className="font-medium text-ink hover:underline">{pageName(p.path, listings)}</a><span className="block text-[12.5px] text-muted">{p.path}</span></Td><Td right>{p.visits}</Td><Td right>{p.views}</Td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                {vs && vs.pages.length === 0 && <Empty>No visits recorded in this period yet.</Empty>}
+              </div>
+            </Card>
+            <Card title="Where visitors come from">
+              {!vs?.referrers.length ? <p className="text-sm text-muted">No referring websites yet. Visits typed in directly or from the app aren’t listed here.</p> : (
+                <ul className="space-y-3 text-[15px]">{vs.referrers.map((r) => <li key={r.referrer} className="flex justify-between gap-3"><span className="truncate text-ink">{r.referrer}</span><b className="text-ink">{r.visits}</b></li>)}</ul>
+              )}
+            </Card>
+          </div>
         </div>
 
         <Card title="Booking funnel">
           <ul className="space-y-4">
             {funnel.map((f, i) => {
-              const w = funnel[0].n ? (f.n / funnel[0].n) * 100 : 0;
+              const base = funnel[0].n;
+              const w = base ? Math.min(100, (f.n / base) * 100) : 0;
               return (
                 <li key={f.label}>
                   <div className="mb-1.5 flex justify-between gap-3 text-[14.5px]"><span className="text-ink">{f.label}</span><b className="text-ink">{f.n} <span className="font-normal text-muted">({w.toFixed(0)}%)</span></b></div>
@@ -195,7 +238,7 @@ export default function Analytics() {
               );
             })}
           </ul>
-          <p className="mt-5 text-[13px] text-muted">All bookings created in the period. Website visits aren’t tracked yet, so the funnel starts at the booking request.</p>
+          <p className="mt-5 text-[13px] text-muted">Visits are counted anonymously (one visit = one browser tab session or one app launch). Visit tracking started on 18 Dec 2026, so the booking steps here only count bookings made since then.</p>
         </Card>
       </div>
     </>
@@ -274,5 +317,12 @@ function Donut({ values, total }: { values: number[]; total: number }) {
   );
 }
 
+const pageName = (path: string, listings: { slug: string; name: string }[]) => {
+  if (path === '/') return 'Home page';
+  const m = path.match(/^\/(?:book|stays)\/([^/]+)$/);
+  const l = m && listings.find((x) => x.slug === m[1]);
+  if (l) return l.name;
+  return path.split('/').filter(Boolean).map((w) => w.replace(/-/g, ' ')).join(' › ').replace(/^./, (c) => c.toUpperCase());
+};
 const niceStep = (raw: number) => { const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1))); const m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
 const roundTop = (x: number, y: number, w: number, h: number, r: number) => `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;

@@ -12,6 +12,7 @@ import SherpaAI from './components/SherpaAI';
 import Home from './pages/Home';
 import { WhatsAppFloat } from './components/WhatsApp';
 import { PageLoader } from './components/ui';
+import { trackPage } from './lib/track';
 
 // Every page except Home is loaded on demand, so the first visit downloads less.
 const Explore = lazy(() => import('./pages/Explore'));
@@ -69,6 +70,7 @@ function ScrollTop() {
   useEffect(() => {
     const desc = DESCRIPTIONS.find(([re]) => re.test(pathname))?.[1] ?? DEFAULT_DESCRIPTION;
     document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
+    trackPage(pathname);
   }, [pathname]);
   useEffect(() => {
     if (!pathname.startsWith('/tour') && !pathname.startsWith('/guide')) document.title = 'Mountain Planet Nepal · Treks, Tours & Himalayan Adventures';

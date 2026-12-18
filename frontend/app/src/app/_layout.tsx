@@ -1,4 +1,5 @@
 import { track, wrapRoot } from '@/lib/monitoring';
+import { trackVisit } from '@/lib/visits';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
@@ -33,6 +34,7 @@ function Boot({ introDone }: { introDone: boolean }) {
   const pathname = usePathname();
   useEffect(() => {
     track('screen', { path: pathname.replace(/\/[0-9a-f-]{20,}$/i, '/:id') });
+    trackVisit(pathname);
   }, [pathname]);
   useEffect(() => {
     if (!introDone || !enabled || !ready || user) return;
