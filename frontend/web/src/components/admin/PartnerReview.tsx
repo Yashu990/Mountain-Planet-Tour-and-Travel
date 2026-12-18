@@ -54,7 +54,7 @@ export function PartnersPanel({ onChange }: { onChange: () => void }) {
   );
 }
 
-function PartnerDetail({ p, onDone }: { p: AdminPartner; onDone: () => void }) {
+export function PartnerDetail({ p, onDone }: { p: AdminPartner; onDone: () => void }) {
   const docs = useList(() => partnerDocs(p.id), [p.id]);
   const view = async (d: PartnerDoc) => { try { window.open(await docLink(d), '_blank', 'noopener'); } catch (e) { docs.setError(errorText(e)); } };
   const actions = [
@@ -120,7 +120,7 @@ export function ListingsPanel({ onChange }: { onChange: () => void }) {
   );
 }
 
-function ListingDetail({ l, onDone }: { l: AdminListing; onDone: () => void }) {
+export function ListingDetail({ l, onDone }: { l: AdminListing; onDone: () => void }) {
   const rooms = useList<Room>(() => listingRooms(l.slug), [l.slug]);
   const actions = [
     ...(l.status === 'pending' || l.status === 'rejected' || l.status === 'paused' ? [{ id: 'live', label: l.status === 'paused' ? 'Make live again' : 'Approve and make live', tone: 'ok' as const, I: l.status === 'paused' ? Play : Check }] : []),

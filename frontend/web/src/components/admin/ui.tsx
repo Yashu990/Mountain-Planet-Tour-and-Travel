@@ -21,7 +21,7 @@ export function Filters<T extends string>({ value, options, onChange }: { value:
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
         <button key={o} type="button" onClick={() => onChange(o)} aria-pressed={value === o}
-          className={`rounded-full px-3 py-1.5 text-sm font-semibold capitalize ring-1 transition ${value === o ? 'bg-[#1A5FA8] text-white ring-[#1A5FA8]' : 'bg-white text-ink ring-line hover:ring-[#2A86D6]/50'}`}>{o}</button>
+          className={`rounded-full px-3 py-1.5 text-sm font-semibold capitalize ring-1 transition ${value === o ? 'bg-[#dc354b] text-white ring-[#dc354b]' : 'bg-white text-ink ring-line hover:ring-[#dc354b]/50'}`}>{o}</button>
       ))}
     </div>
   );
@@ -32,7 +32,7 @@ export function Panel({ title, tools, error, loading, empty, children }: { title
     <section className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-line sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-ink">{title}</h2>{tools}</div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
-      {loading ? <Loader2 className="h-7 w-7 animate-spin text-[#1A5FA8]" /> : empty ? <p className="text-muted">Nothing here.</p> : children}
+      {loading ? <Loader2 className="h-7 w-7 animate-spin text-[#dc354b]" /> : empty ? <p className="text-muted">Nothing here.</p> : children}
     </section>
   );
 }
@@ -50,7 +50,7 @@ export const when = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'n
 export const day = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 
 export const btn = {
-  primary: 'inline-flex items-center gap-1.5 rounded-lg bg-[#1A5FA8] px-3.5 py-2 text-sm font-bold text-white hover:bg-[#164f8d] disabled:opacity-60',
+  primary: 'inline-flex items-center gap-1.5 rounded-lg bg-[#dc354b] px-3.5 py-2 text-sm font-bold text-white hover:bg-[#c42a40] disabled:opacity-60',
   ok: 'inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60',
   danger: 'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-50 disabled:opacity-60',
   plain: 'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold text-ink ring-1 ring-line hover:bg-[#F5F8FB] disabled:opacity-60',

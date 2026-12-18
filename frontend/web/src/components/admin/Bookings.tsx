@@ -44,7 +44,7 @@ export function BookingsPanel({ onChange }: { onChange: () => void }) {
 
 const detailText = (d: Record<string, unknown>) => Object.entries(d).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object').map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · ');
 
-function BookingDetail({ b, onDone }: { b: AdminBooking; onDone: () => void }) {
+export function BookingDetail({ b, onDone }: { b: AdminBooking; onDone: () => void }) {
   const [quote, setQuote] = useState(b.quote_usd?.toString() ?? '');
   const [status, setStatus] = useState<BookingStatus>(b.status);
   const [note, setNote] = useState(b.team_note ?? '');
@@ -67,7 +67,7 @@ function BookingDetail({ b, onDone }: { b: AdminBooking; onDone: () => void }) {
       <div className="grid gap-x-8 md:grid-cols-2">
         <div>
           <Row label="Customer">{b.name}</Row>
-          <Row label="Email"><a href={`mailto:${b.email}`} className="inline-flex items-center gap-1 text-[#1A5FA8] underline"><Mail className="h-3.5 w-3.5" />{b.email}</a></Row>
+          <Row label="Email"><a href={`mailto:${b.email}`} className="inline-flex min-w-0 items-center gap-1 break-all text-[#1A5FA8] underline"><Mail className="h-3.5 w-3.5 shrink-0" />{b.email}</a></Row>
           <Row label="Phone">{b.phone && <a href={`tel:${b.phone}`} className="inline-flex items-center gap-1 text-[#1A5FA8] underline"><Phone className="h-3.5 w-3.5" />{b.phone}</a>}</Row>
           <Row label="Requested">{when(b.created_at)}</Row>
           <Row label="Dates">{day(b.start_date)}{b.end_date ? ` → ${day(b.end_date)}` : ''}{b.start_time ? ` at ${b.start_time}` : ''}</Row>
