@@ -3,6 +3,7 @@
  * Every number comes from the live database; the database itself only lets role = 'admin' read it.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, FileCheck2, Hotel, CalendarCheck2, Users, Wallet, Star, Search, Bell, Menu, X, ExternalLink, LogOut, ChevronDown, RefreshCw, ShieldCheck,
@@ -41,7 +42,9 @@ export default function AdminWorkspace() {
     document.getElementById('ad-main')?.scrollTo({ top: 0 });
   }, []);
   useEffect(() => { document.title = 'Admin · Mountain Planet Nepal'; }, []);
-  return (
+  // Drawn straight on <body>: the site wraps every page in a fade/slide animation, and a transformed
+  // parent would trap this full-screen dashboard inside it (offset, clipped or blank content).
+  return createPortal(
     <AdminProvider go={go} query={query}>
       <Shell page={page}>
         <div key={`${page}-${nav}`}>
@@ -55,7 +58,8 @@ export default function AdminWorkspace() {
           {page === 'reviews' && <Reviews />}
         </div>
       </Shell>
-    </AdminProvider>
+    </AdminProvider>,
+    document.body,
   );
 }
 
