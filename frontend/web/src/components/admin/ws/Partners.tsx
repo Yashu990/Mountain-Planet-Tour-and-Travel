@@ -150,7 +150,7 @@ export default function Partners() {
         {open && (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2"><PartnerPill p={open} listing={listingOf(open.id)} /><span className="text-sm capitalize text-muted">{open.kind}</span>
-              {listingOf(open.id)?.status === 'live' && <a href={`/stays/${listingOf(open.id)!.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-[#dc354b] underline">Public page <ExternalLink className="h-3.5 w-3.5" /></a>}
+              {listingOf(open.id)?.status === 'live' && <a href={`/book/${listingOf(open.id)!.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-[#dc354b] underline">Public page <ExternalLink className="h-3.5 w-3.5" /></a>}
             </div>
             <PartnerDetail p={open} onDone={async () => { await reload(); setOpen(null); }} />
           </>

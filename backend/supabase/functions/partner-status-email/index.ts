@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
         preheader: 'Guests can now find and book you on the website and app.',
         title: `${s.name} is live!`,
         intro: `${hi} great news — your listing is approved and guests can now find and book you on the Mountain Planet website and app.`,
-        buttons: [{ label: 'See my listing', href: `${SITE}/stays/${s.slug}` }, { label: 'Open partner portal', href: `${SITE}/partner`, tone: 'plain' }],
+        buttons: [{ label: 'See my listing', href: `${SITE}/book/${s.slug}` }, { label: 'Open partner portal', href: `${SITE}/partner`, tone: 'plain' }],
         steps: [
           { done: true, text: 'Listing approved and live' },
           { done: false, text: 'Keep your prices and closed dates up to date (Rates & availability)' },

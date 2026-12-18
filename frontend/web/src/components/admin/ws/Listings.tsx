@@ -85,7 +85,7 @@ export default function Listings() {
         {open && (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2"><ListingPill l={open} /><span className="text-sm text-muted">by {open.partners?.business_name}</span>
-              {open.status === 'live' && <a href={`/stays/${open.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-[#dc354b] underline">Public page <ExternalLink className="h-3.5 w-3.5" /></a>}
+              {open.status === 'live' && <a href={`/book/${open.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-[#dc354b] underline">Public page <ExternalLink className="h-3.5 w-3.5" /></a>}
             </div>
             <ListingDetail l={open} onDone={async () => { await reload(); setOpen(null); }} />
           </>
