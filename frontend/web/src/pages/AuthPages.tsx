@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, CheckCircle2, ShieldCheck, Mail, Lock, User as UserIcon, Phone, Plane, ArrowRight } from 'lucide-react';
-import { accountArea, useAuth } from '../lib/auth';
+import { accountArea, useAuth, type User } from '../lib/auth';
 import { AuthError } from '../lib/auth';
 
 /* ------------------------------------------------------------------ shared pieces */
@@ -142,9 +142,26 @@ function PanelText({ title, text, cta, onCta }: { title: string; text: string; c
 
 /* ------------------------------------------------------------------ the forms */
 
+type Stop = { text: string; to?: string; link?: string };
+/**
+ * Where a signed-in account goes after logging in. One account = one area: admins → admin dashboard,
+ * partners → partner portal, travellers → the page they came from. Asking explicitly for an area the
+ * account can't use (e.g. a traveller at /admin) is refused with a message instead.
+ */
+function whereTo(u: User, next: string): { to: string; stop?: undefined } | { to?: undefined; stop: Stop } {
+  const want = next.startsWith('/admin') ? 'admin' : next.startsWith('/partner') ? 'partner' : 'customer';
+  const is = accountArea(u);
+  if (want === 'admin' && is !== 'admin') return { stop: { text: 'This is not an admin account. The admin dashboard is only for the Mountain Planet team.' } };
+  if (want === 'partner' && is === 'admin') return { stop: { text: 'This is an admin account. Admin accounts can’t use the Partner portal —', to: '/login?next=/admin', link: 'open the admin dashboard' } };
+  if (want === 'partner' && is === 'customer' && (u.bookings ?? 0) > 0) return { stop: { text: 'This is a traveller account. To list a hotel or homestay, please create a separate partner account with your business email —', to: '/register?next=/partner', link: 'create a partner account' } };
+  if (is === 'admin') return { to: want === 'admin' ? next : '/admin' };
+  if (is === 'partner') return { to: want === 'partner' ? next : '/partner' };
+  return { to: next };
+}
+
 function LoginForm({ next }: { next: string }) {
   const { login, logout } = useAuth();
-  const [blocked, setBlocked] = useState<{ text: string; to?: string; link?: string } | null>(null);
+  const [blocked, setBlocked] = useState<Stop | null>(null);
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -157,22 +174,14 @@ function LoginForm({ next }: { next: string }) {
     try {
       setBlocked(null);
       const u = await login(email, password);
-      // One account = one area. Admin accounts only open the admin dashboard, partner accounts only the
-      // partner portal, customer accounts only the customer area.
-      const want = next.startsWith('/admin') ? 'admin' : next.startsWith('/partner') ? 'partner' : 'customer';
-      const is = accountArea(u);
-      let stop: { text: string; to?: string; link?: string } | null = null;
-      if (want === 'admin' && is !== 'admin') stop = { text: 'This is not an admin account. The admin dashboard is only for the Mountain Planet team.' };
-      else if (want === 'partner' && is === 'admin') stop = { text: 'This is an admin account. Admin accounts can’t use the Partner portal —', to: '/login?next=/admin', link: 'open the admin dashboard' };
-      else if (want === 'partner' && is === 'customer' && (u.bookings ?? 0) > 0) stop = { text: 'This is a traveller account. To list a hotel or homestay, please create a separate partner account with your business email —', to: '/register?next=/partner', link: 'create a partner account' };
-      else if (want === 'customer' && is === 'partner') stop = { text: 'This is a partner (hotel / homestay) account. Partner accounts can’t use the customer area — please', to: '/login?next=/partner', link: 'log in to the Partner portal' };
-      else if (want === 'customer' && is === 'admin') stop = { text: 'This is an admin account. Admin accounts can’t use the customer area — please', to: '/login?next=/admin', link: 'open the admin dashboard' };
-      if (stop) {
+      // One account = one area: each account goes to its own area; a wrong explicit area is refused.
+      const go = whereTo(u, next);
+      if (!go.to) {
         await logout();
-        setBlocked(stop);
+        setBlocked(go.stop ?? null);
         return;
       }
-      navigate(next, { replace: true });
+      navigate(go.to, { replace: true });
     } catch (x) {
       setError(message(x));
     } finally {
@@ -290,7 +299,9 @@ export function AuthSlider() {
   useEffect(() => { document.title = `${mode === 'login' ? 'Log in' : 'Create an account'} · Mountain Planet Nepal`; }, [mode]);
 
   if (!enabled) return <Disabled />;
-  if (!loading && user) return <Navigate to={next} replace />;
+  // signed in: go to this account's own area (a refused login stays here while LoginForm signs it out)
+  const dest = !loading && user ? whereTo(user, next).to : undefined;
+  if (dest) return <Navigate to={dest} replace />;
 
   const go = (m: 'login' | 'register') => navigate(`/${m}${keepNext}`, { replace: true });
   const onRight = mode === 'login'; // panel covers the sign-up form on the right while logging in
