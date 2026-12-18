@@ -1,17 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Upload, FileText, Trash2, CheckCircle2, Circle, Loader2, AlertTriangle, Eye } from 'lucide-react';
+import { Upload, FileText, Trash2, CheckCircle2, Circle, Loader2, AlertTriangle, Eye, CloudOff, Cloud } from 'lucide-react';
 import {
-  saveApplication, submitApplication, listDocs, uploadDoc, removeDoc, docLink, requiredDocs, DOC_LABELS,
+  saveApplication, submitApplication, PARTNER_FIELDS, listDocs, uploadDoc, removeDoc, docLink, requiredDocs, DOC_LABELS,
   type Partner, type PartnerEdit, type PartnerKind, type PartnerDoc, type DocType,
 } from '../../lib/partner';
 import { errorText } from '../../lib/supabase';
 import { Field, Box, inputCls } from './ui';
 import CancelApplication from './CancelApplication';
 
+/** A copy of unsaved typing kept on this device, so a lost connection, a closed tab or the Back button never loses it. */
+const localKey = (id: string) => `mp-partner-draft-${id}`;
+const readLocal = (id: string): PartnerEdit | null => {
+  try { const raw = localStorage.getItem(localKey(id)); return raw ? (JSON.parse(raw) as { form: PartnerEdit }).form : null; } catch { return null; }
+};
+const writeLocal = (id: string, form: PartnerEdit) => { try { localStorage.setItem(localKey(id), JSON.stringify({ form, at: Date.now() })); } catch { /* storage full or blocked */ } };
+const clearLocal = (id: string) => { try { localStorage.removeItem(localKey(id)); } catch { /* ignore */ } };
+const same = (a: PartnerEdit, b: PartnerEdit) => PARTNER_FIELDS.every((k) => (a[k] ?? '') === (b[k] ?? ''));
+type SaveState = 'saved' | 'pending' | 'saving' | 'offline' | 'error';
+
 /** Application editor for draft / rejected partners: details, payout, documents, agreement, submit. */
 export default function PartnerApplication({ partner, onChange, onCancelled }: { partner: Partner; onChange: () => void; onCancelled: () => void }) {
-  const [form, setForm] = useState<PartnerEdit>(() => ({ ...partner }));
+  // start from what was typed on this device but not yet saved, if anything
+  const [form, setForm] = useState<PartnerEdit>(() => ({ ...partner, ...(readLocal(partner.id) ?? {}), kind: partner.kind }));
+  const [restored] = useState(() => { const l = readLocal(partner.id); return !!l && !same({ ...partner, ...l, kind: partner.kind }, partner); });
+  const [lastSaved, setLastSaved] = useState<PartnerEdit>(() => ({ ...partner }));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [retry, setRetry] = useState(0);
+  const dirty = !same(form, lastSaved);
+  const state: SaveState = !dirty ? 'saved' : !online ? 'offline' : busy ? 'saving' : failed ? 'error' : 'pending';
   const [docs, setDocs] = useState<PartnerDoc[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
@@ -22,7 +41,7 @@ export default function PartnerApplication({ partner, onChange, onCancelled }: {
   const [changingKind, setChangingKind] = useState(false);
   const changeKind = async (kind: PartnerKind) => {
     setChangingKind(true); setError('');
-    try { await saveApplication(partner.id, { ...form, kind }); onChange(); } catch (e) { setError(errorText(e)); } finally { setChangingKind(false); }
+    try { await saveApplication(partner.id, { ...form, kind }); setLastSaved({ ...form, kind }); setForm((f) => ({ ...f, kind })); clearLocal(partner.id); onChange(); } catch (e) { setError(errorText(e)); } finally { setChangingKind(false); }
   };
 
   const loadDocs = () => listDocs(partner.id).then(setDocs).catch((e) => setError(errorText(e)));
@@ -32,6 +51,41 @@ export default function PartnerApplication({ partner, onChange, onCancelled }: {
     return () => { alive = false; };
   }, [partner.id]);
 
+  // keep a copy on this device on every change
+  useEffect(() => { if (dirty) writeLocal(partner.id, form); else clearLocal(partner.id); }, [form, dirty, lastSaved, partner.id]);
+
+  // know when the connection drops or comes back
+  useEffect(() => {
+    const on = () => setOnline(true); const off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+
+  // save automatically a moment after typing stops (and again as soon as the connection is back)
+  useEffect(() => {
+    if (!dirty || !online) return;
+    const snapshot = form;
+    const t = window.setTimeout(async () => {
+      setBusy(true);
+      try {
+        await saveApplication(partner.id, snapshot);
+        setLastSaved(snapshot); setFailed(false);
+      } catch {
+        setFailed(true);
+        window.setTimeout(() => setRetry((n) => n + 1), 10000); // try again shortly
+      } finally { setBusy(false); }
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [form, dirty, online, retry, partner.id]);
+
+  // warn before closing or reloading the tab while something is not saved yet
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   const set = (k: keyof PartnerEdit) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: k === 'rooms_count' ? (e.target.value ? Number(e.target.value) : null) : e.target.value }));
   const val = (k: keyof PartnerEdit) => (form[k] ?? '') as string | number;
@@ -40,6 +94,7 @@ export default function PartnerApplication({ partner, onChange, onCancelled }: {
     setError(''); setSaved(''); setSaving(true);
     try {
       await saveApplication(partner.id, form);
+      setLastSaved(form); clearLocal(partner.id);
       if (exit) { navigate('/'); return; }
       setSaved('Saved. You can come back any time from Partner with us.');
     } catch (e) { setError(errorText(e)); } finally { setSaving(false); }
@@ -58,12 +113,13 @@ export default function PartnerApplication({ partner, onChange, onCancelled }: {
     if (missing.length) { setError(`Still needed: ${missing.join(', ')}.`); return; }
     if (!agree) { setError('Please accept the partner agreement.'); return; }
     setSending(true);
-    try { await saveApplication(partner.id, form); await submitApplication(); onChange(); } catch (e) { setError(errorText(e)); setSending(false); }
+    try { await saveApplication(partner.id, form); setLastSaved(form); clearLocal(partner.id); await submitApplication(); onChange(); } catch (e) { setError(errorText(e)); setSending(false); }
   };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
+        <SaveBar state={state} restored={restored && dirty} />
         {partner.status === 'rejected' && (
           <div className="flex gap-3 rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200">
             <AlertTriangle className="h-6 w-6 shrink-0 text-amber-700" />
@@ -134,6 +190,23 @@ export default function PartnerApplication({ partner, onChange, onCancelled }: {
         <button type="button" onClick={() => save(true)} disabled={saving} className="w-full rounded-xl py-3 font-semibold text-ink ring-1 ring-line hover:bg-[#F5F8FB] disabled:opacity-60">{saving ? 'Saving…' : 'Save and finish later'}</button>
         <div className="border-t border-dashed border-line pt-4"><CancelApplication partner={partner} onDone={onCancelled} /></div>
       </aside>
+    </div>
+  );
+}
+
+/** Always-visible save status, so partners know their typing is safe. */
+function SaveBar({ state, restored }: { state: SaveState; restored: boolean }) {
+  const view = {
+    saved: { I: CheckCircle2, cls: 'bg-emerald-50 text-emerald-800 ring-emerald-200', t: 'All changes saved. You can close this page and resume any time from Partner with us.' },
+    pending: { I: Cloud, cls: 'bg-white text-ink-soft ring-line', t: 'Saving your changes automatically…' },
+    saving: { I: Loader2, cls: 'bg-white text-ink-soft ring-line', t: 'Saving…' },
+    offline: { I: CloudOff, cls: 'bg-amber-50 text-amber-900 ring-amber-200', t: 'No internet. Your typing is kept on this device and will be saved when you are back online.' },
+    error: { I: AlertTriangle, cls: 'bg-amber-50 text-amber-900 ring-amber-200', t: 'Could not save just now. Your typing is kept on this device; we will try again, or click Save details.' },
+  }[state];
+  return (
+    <div role="status" className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-semibold ring-1 ${view.cls}`}>
+      <view.I className={`mt-0.5 h-4 w-4 shrink-0 ${state === 'saving' ? 'animate-spin' : ''}`} />
+      <span>{view.t}{restored && ' We brought back what you typed last time.'}</span>
     </div>
   );
 }

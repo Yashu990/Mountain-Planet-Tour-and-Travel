@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Hotel, House, Car, Mountain, Clock, ShieldAlert, CheckCircle2, Percent, CalendarCheck2, TrendingUp } from 'lucide-react';
+import { Loader2, Hotel, House, Car, Mountain, Clock, ShieldAlert, CheckCircle2, Percent, CalendarCheck2, TrendingUp, RotateCcw } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { myPartner, startApplication, requiredDocs, type Partner, type PartnerKind } from '../lib/partner';
 import { errorText } from '../lib/supabase';
@@ -90,7 +90,7 @@ function Landing({ loggedIn = false }: { loggedIn?: boolean }) {
   const cta = (
     <div className="flex flex-wrap gap-2">
       <Link to={loggedIn ? '/partner?start=1' : `/register?next=${START}`} className="rounded-xl bg-gradient-to-b from-[#F7941D] to-[#EE6A12] px-5 py-3 font-bold text-white">Start my application</Link>
-      {!loggedIn && <Link to={`/login?next=${START}`} className="rounded-xl bg-white px-5 py-3 font-semibold text-[#1A5FA8] ring-1 ring-[#1A5FA8]/40">I have an account: log in</Link>}
+      {!loggedIn && <Link to={`/login?next=${START}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-[#1A5FA8] ring-1 ring-[#1A5FA8]/40"><RotateCcw className="h-4 w-4" /> Resume my application</Link>}
     </div>
   );
   return (
@@ -112,7 +112,7 @@ function Landing({ loggedIn = false }: { loggedIn?: boolean }) {
         <Checklist />
         <PartnerFaq />
         <div className="flex flex-col items-start gap-3 rounded-2xl bg-white p-6 shadow-card ring-1 ring-line sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-ink"><b>Ready to start?</b> {loggedIn ? 'Fill in your application. It takes about 10 minutes, and you can save and finish later.' : 'Create a free account, then fill in your application. It takes about 10 minutes.'}</p>
+          <p className="text-ink"><b>Ready to start?</b> {loggedIn ? 'Fill in your application. It takes about 10 minutes, and you can save and finish later.' : 'Create a free account, then fill in your application. It takes about 10 minutes. Already started? Click Resume my application and log in: everything you entered is kept.'}</p>
           {cta}
         </div>
       </div>
@@ -131,8 +131,10 @@ const KINDS: { id: PartnerKind; label: string; sub: string; I: typeof Hotel }[] 
 
 function StartForm({ onStarted, onCancel }: { onStarted: () => void; onCancel: () => void }) {
   const { user } = useAuth();
-  const [kind, setKind] = useState<PartnerKind>('hotel');
-  const [name, setName] = useState('');
+  // keep the first step on this device too, in case the connection drops before the application is created
+  const [kind, setKind] = useState<PartnerKind>(() => (localStorage.getItem('mp-partner-start-kind') as PartnerKind) || 'hotel');
+  const [name, setName] = useState(() => localStorage.getItem('mp-partner-start-name') ?? '');
+  useEffect(() => { try { localStorage.setItem('mp-partner-start-kind', kind); localStorage.setItem('mp-partner-start-name', name); } catch { /* ignore */ } }, [kind, name]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const start = async (e: React.FormEvent) => {
@@ -140,7 +142,7 @@ function StartForm({ onStarted, onCancel }: { onStarted: () => void; onCancel: (
     setError('');
     if (name.trim().length < 2) { setError('Please enter your business name.'); return; }
     setBusy(true);
-    try { await startApplication(kind, name, { email: user?.email, phone: user?.phone, owner: user?.name }); onStarted(); } catch (x) { setError(errorText(x)); setBusy(false); }
+    try { await startApplication(kind, name, { email: user?.email, phone: user?.phone, owner: user?.name }); localStorage.removeItem('mp-partner-start-kind'); localStorage.removeItem('mp-partner-start-name'); onStarted(); } catch (x) { setError(errorText(x)); setBusy(false); }
   };
   const docs = requiredDocs(kind);
   return (
