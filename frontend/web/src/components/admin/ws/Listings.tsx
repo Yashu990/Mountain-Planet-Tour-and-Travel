@@ -68,8 +68,8 @@ export default function Listings() {
                     <Td className="whitespace-nowrap">{r ? <span className="inline-flex items-center gap-1 font-semibold">{r.avg.toFixed(1)} <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> <span className="font-normal text-muted">({r.n})</span></span> : '—'}</Td>
                     <Td><ListingPill l={l} /></Td>
                     <Td right>
-                      {l.status === 'pending'
-                        ? <button type="button" onClick={() => setOpen(l)} className="whitespace-nowrap rounded-lg bg-[#dc354b] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#c42a40]">Review listing</button>
+                      {l.status === 'pending' || l.status === 'draft'
+                        ? <button type="button" onClick={() => setOpen(l)} className="whitespace-nowrap rounded-lg bg-[#dc354b] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#c42a40]">{l.status === 'draft' ? 'Review draft' : 'Review listing'}</button>
                         : <button type="button" onClick={() => setOpen(l)} className="rounded-lg border border-line px-3.5 py-2 text-sm font-semibold text-ink hover:bg-slate-50">Manage</button>}
                     </Td>
                   </tr>

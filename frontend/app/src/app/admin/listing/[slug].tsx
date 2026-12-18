@@ -137,6 +137,11 @@ export default function StaffListingDetail() {
           <SoftButton label="Delist (hide from website & app)" onPress={() => decide('paused')} style={{ alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 14 }} />
         ) : l.status === 'paused' ? (
           <PrimaryButton label={busy ? 'Saving…' : 'Make live again'} onPress={() => decide('live')} disabled={busy} />
+        ) : l.status === 'draft' || l.status === 'rejected' ? (
+          <>
+            <Callout icon={InfoIcon}>{l.status === 'draft' ? 'The partner hasn’t sent this listing yet. You can still approve it if it’s ready.' : 'Sent back to the partner for changes.'}</Callout>
+            <PrimaryButton label={busy ? 'Saving…' : 'Approve and make live'} onPress={() => decide('live')} disabled={busy} />
+          </>
         ) : (
           <Callout icon={InfoIcon}>{l.status === 'draft' ? 'The partner hasn’t sent this listing yet.' : `Status: ${LISTING_STATUS[l.status]}.`}</Callout>
         )}
