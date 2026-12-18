@@ -7,7 +7,7 @@
 // used to send a message that doesn't match what staff actually decided.
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { adminClient, cors, json, userFromRequest } from '../_shared/supabase.ts';
-import { sendEmail } from '../_shared/email.ts';
+import { lastEmailError, sendEmail } from '../_shared/email.ts';
 import { COMPANY_EMAIL, SITE, WHATSAPP, renderEmail, type EmailParts } from '../_shared/emailTemplate.ts';
 import { pushToUser } from '../_shared/push.ts';
 
@@ -129,5 +129,5 @@ Deno.serve(async (req) => {
 
   if (push) await pushToUser(admin, ownerId, push.title, push.body, { url: '/partner' });
   const sent = to && mail ? await sendEmail(to, subject, renderEmail(mail)) : false;
-  return json({ ok: true, sent });
+  return json({ ok: true, sent, ...(sent ? {} : { error: to ? lastEmailError : 'partner has no email' }) });
 });

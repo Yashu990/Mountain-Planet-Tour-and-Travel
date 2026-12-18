@@ -485,3 +485,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/partner-status-email/deno.json"
 entrypoint = "./functions/partner-status-email/index.ts"
+
+[functions.partner-alerts]
+enabled = true
+verify_jwt = false
+import_map = "./functions/partner-alerts/deno.json"
+entrypoint = "./functions/partner-alerts/index.ts"

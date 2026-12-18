@@ -16,17 +16,20 @@ export const table = (rows: [string, string][]) =>
     .map(([k, v]) => `<tr><td style="color:#8F8D84;vertical-align:top"><b>${esc(k)}</b></td><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`)
     .join('')}</table>`;
 
+/** Why the last send failed (for admin-only diagnostics). */
+export let lastEmailError = '';
+
 export async function sendEmail(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
   if (Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS')) return sendSmtp(to, subject, html, replyTo);
   const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) return false;
+  if (!key) { lastEmailError = 'No email provider configured (SMTP_USER/SMTP_PASS or RESEND_API_KEY).'; return false; }
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: FROM, to: [to], subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
     });
-    if (!res.ok) console.error('resend failed', res.status, await res.text());
+    if (!res.ok) { lastEmailError = `resend ${res.status}: ${await res.text()}`; console.error('resend failed', lastEmailError); }
     return res.ok;
   } catch (e) {
     console.error('resend error', e);
@@ -57,7 +60,8 @@ async function sendSmtp(to: string, subject: string, html: string, replyTo?: str
     });
     return true;
   } catch (e) {
-    console.error('smtp error', e instanceof Error ? e.message : e);
+    lastEmailError = e instanceof Error ? e.message : String(e);
+    console.error('smtp error', lastEmailError);
     return false;
   }
 }
