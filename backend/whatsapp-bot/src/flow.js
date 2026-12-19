@@ -19,47 +19,63 @@ const STEPS = {
   custom: ['place', 'travellers', 'dates', 'days', 'budget', 'notes'],
 };
 
+const ICONS = { nepal: '🇳🇵', uttarakhand: '🏔️', hotel: '🏨', cab: '🚕', custom: '✨' };
+const NUM = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 const serviceMenu =
-  'Which service do you need? Reply with a number:\n\n' +
-  SERVICE_KEYS.map((k, i) => `*${i + 1}.* ${SERVICES[k]}`).join('\n');
+  'What travel service are you looking for?\n\n' +
+  SERVICE_KEYS.map((k, i) => `${NUM[i]} ${SERVICES[k]} ${ICONS[k]}`).join('\n') +
+  '\n\n_Reply with a number_';
 
 function question(step, service) {
   switch (step) {
-    case 'style': return 'What kind of trip would you like?\n\n*1.* Trekking\n*2.* Pilgrimage / Yatra\n*3.* Sightseeing & culture\n*4.* Show me everything';
+    case 'style': return 'What kind of trip would you like?\n\n1️⃣ Trekking 🥾\n2️⃣ Pilgrimage / Yatra 🛕\n3️⃣ Sightseeing & culture 📸\n4️⃣ Show me everything\n\n_Reply with a number_';
     case 'place':
-      if (service === 'hotel') return 'Which city do you need the hotel in? (for example Kathmandu or Pokhara)';
-      if (service === 'uttarakhand') return 'Which places in Uttarakhand would you like to visit? (for example Kedarnath, Badrinath, Nainital)';
-      return 'Which places would you like to visit?';
-    case 'pickup': return 'Where should the cab pick you up?';
-    case 'drop': return 'Where do you want to go?';
-    case 'travellers': return 'How many travellers? (for example 2)';
-    case 'dates': return service === 'hotel' ? 'What is your check-in date? (for example 15 January)' : 'What is your travel date? (for example 15 January)';
-    case 'days': return service === 'hotel' ? 'How many nights?' : 'How many days?';
-    case 'budget': return 'What is your approximate total budget? Include the currency, or type *skip*.';
-    case 'notes': return 'Any special requirements? (food, room type, senior citizens…) Or type *skip*.';
+      if (service === 'hotel') return '📍 Which city do you need the hotel in?\n_Example: Kathmandu or Pokhara_';
+      if (service === 'uttarakhand') return '📍 Which places would you like to visit?\n_Example: Kedarnath, Badrinath, Nainital_';
+      return '📍 Which places would you like to visit?';
+    case 'pickup': return '📍 Where should the cab pick you up?';
+    case 'drop': return '🏁 Where do you want to go?';
+    case 'travellers': return '👥 How many people are travelling?\n\n• 2 Adults\n• 3-5 People\n• 6-10 People\n• 10+ People\n\n_Type the number of people, for example 4_';
+    case 'dates': return service === 'hotel' ? '📅 What is your check-in date?\n_Example: 15 January 2027_' : '📅 When would you like to start your trip?\nPlease share your preferred departure date.\n_Example: 15 January 2027_';
+    case 'days': return service === 'hotel' ? '🌙 How many nights?' : '🌙 How many days is your trip?';
+    case 'budget': return '💰 What is your approximate total budget?\n_Example: ₹60,000. Type *skip* if you are not sure_';
+    case 'notes': return '📝 Any special requirements?\n_Food, room type, senior citizens… or type *skip*_';
     default: return '';
   }
 }
 
-const LABELS = { style: 'Type', place: 'Destination', pickup: 'Pickup', drop: 'Drop', travellers: 'Travellers', dates: 'Date', days: 'Days', budget: 'Budget', notes: 'Requirements' };
+const people = (v) => (typeof v === 'number' ? String(v) : v);
 
+/** Trip details as icon lines, used in the customer's summary and the team alerts. */
 export function summary(s) {
-  const rows = [`Service: ${SERVICES[s.service] ?? '-'}`];
-  for (const step of STEPS[s.service] ?? []) {
-    if (s.answers[step]) rows.push(`${step === 'days' && s.service === 'hotel' ? 'Nights' : LABELS[step]}: ${s.answers[step]}`);
-  }
-  if (s.selected) rows.push(`Selected: ${s.selected.title}${s.selected.price ? ` (${s.selected.price})` : ' (price on request)'}`);
-  return rows.join('\n');
+  const a = s.answers;
+  const stay = s.service === 'hotel';
+  const destination = s.service === 'nepal' ? 'Nepal' : s.service === 'uttarakhand' ? `Uttarakhand${a.place ? ` (${a.place})` : ''}` : a.place;
+  const rows = [
+    ['🧳 Service', SERVICES[s.service]],
+    ['🌍 Destination', destination],
+    ['🥾 Trip type', a.style],
+    ['📍 Pickup', a.pickup],
+    ['🏁 Drop', a.drop],
+    ['👥 Travellers', people(a.travellers)],
+    [stay ? '📅 Check-in' : '📅 Travel Date', a.dates],
+    ['🌙 Duration', a.days && `${a.days} ${stay ? 'Night' : 'Day'}${a.days === 1 ? '' : 's'}`],
+    ['💰 Budget', a.budget],
+    ['📝 Requirements', a.notes],
+    ['🎒 Selected', s.selected && `${s.selected.title} (${s.selected.price ?? 'price on request'})`],
+  ];
+  return rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
-const alertText = (title, s, extra = '') =>
-  `*${title}*\nLead ID: ${s.leadId ?? '-'}\nName: ${s.name ?? '-'}\nPhone: ${s.phone ?? '-'}` +
-  (s.service ? `\n${summary(s)}` : '') + (s.firstMessage ? `\nFirst message: ${s.firstMessage}` : '') + (extra ? `\n${extra}` : '');
-
-function newLeadId() {
-  const d = new Date();
-  const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  return `MP-W-${ymd}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}`;
+function alertText(title, intro, status, s) {
+  return [
+    `*${title}*`,
+    `Hello Admin! ${intro}`,
+    `*Customer Information*\n👤 Name: ${s.name ?? '-'}\n📱 Phone: ${s.phone ?? '-'}`,
+    s.service && `*Travel Requirements*\n${summary(s)}`,
+    s.firstMessage && `*First message*\n${s.firstMessage}`,
+    `*Lead Status:* ${status}\n*Lead ID:* ${s.leadId ?? '-'}`,
+  ].filter(Boolean).join('\n\n');
 }
 
 export const newSession = () => ({ stage: 'new', answers: {}, options: [], page: 0 });
@@ -76,15 +92,16 @@ export const isTrigger = (text) => isKeyword(text) || (isSiteMessage(text) && !i
 const PAGE = 5;
 function optionsText(s) {
   const part = s.options.slice(s.page * PAGE, (s.page + 1) * PAGE);
-  const lines = part.map((o, i) => `*${s.page * PAGE + i + 1}.* ${o.title}\n   ${[o.info, o.price ?? 'Price on request'].filter(Boolean).join(' · ')}`);
+  const lines = part.map((o, i) => `*${s.page * PAGE + i + 1}. ${o.title}*\n${o.icon ?? '🗓️'} ${o.info}\n💵 ${o.price ?? 'Price on request'}`);
   const more = s.options.length > (s.page + 1) * PAGE ? '\nType *more* to see more options.' : '';
-  return `Here are the options for you:\n\n${lines.join('\n\n')}\n\nReply with a number to choose.${more}\nType *0* if none of these suit you and we will plan one for you.`;
+  return `✨ *Here are the best options for you*\n\n${lines.join('\n\n')}\n\nReply with a number to choose.${more}\nType *0* if none of these suit you and we will plan one for you.`;
 }
 
-const confirmText = (s) => `Please check your trip:\n\n${summary(s)}\n\n*1.* Yes, confirm\n*2.* Start again`;
+const confirmText = (s) => `📋 *Your trip summary*\n\n${summary(s)}\n\nIs everything correct?\n\n1️⃣ Yes, confirm ✅\n2️⃣ Start again 🔄`;
 
 /**
  * deps.findOptions(service, answers) → [{ id, title, info, price }]
+ * deps.newLeadId() → the next lead number
  * deps.whatsappNumber: the customer's own number if known, so they need not type it.
  */
 export async function handle(s, raw, deps) {
@@ -92,6 +109,7 @@ export async function handle(s, raw, deps) {
   const low = text.toLowerCase();
   const replies = [];
   const alerts = [];
+  const { newLeadId } = deps;
   const done = () => ({ replies, alerts });
   const restart = () => {
     const { name, phone } = s;
@@ -107,16 +125,16 @@ export async function handle(s, raw, deps) {
   };
 
   if (s.stage === 'new') {
-    if (text && !isKeyword(text)) s.firstMessage = text;
+    if (text.length > 15 && !isKeyword(text)) s.firstMessage = text; // a plain "hi" is not worth repeating
     s.stage = 'name';
-    replies.push('Namaste! 🙏 Welcome to *Mountain Planet*.\nI am the booking assistant and I can help you plan your trip.\n\nType *human* at any time to talk to our team, or *menu* to start again.\n\nWhat is your name?');
+    replies.push('Namaste! 🙏 Welcome to *Mountain Planet* 🏔️\n\nI am your travel assistant, and I will help you plan your trip in a few quick steps.\n\n😊 May I know your name?\n\n_Type *human* to talk to our team or *menu* to start again_');
     return done();
   }
   if (/^(human|agent|talk to (a )?human|help me|call me)$/.test(low)) {
     s.stage = 'human';
     s.leadId ??= newLeadId();
     replies.push('Sure. Our team has been told and will reply to you here soon.\nType *menu* if you want to use the booking assistant again.');
-    alerts.push(alertText('🙋 Customer wants a human', s));
+    alerts.push(alertText('🙋 CUSTOMER NEEDS HELP', 'A customer wants to talk to a person. Please reply to them.', 'Human Assistance', s));
     return done();
   }
   if (/^(menu|restart|start again)$/.test(low)) return restart();
@@ -126,7 +144,7 @@ export async function handle(s, raw, deps) {
     if (text.length < 2 || !/\p{L}/u.test(text)) { replies.push('Please type your name.'); return done(); }
     s.name = text.slice(0, 80);
     s.stage = 'phone';
-    replies.push(`Nice to meet you, ${s.name}. What is your mobile number, with country code?` + (deps.whatsappNumber ? '\n\nReply *1* to use this WhatsApp number.' : ''));
+    replies.push(`Nice to meet you, *${s.name}*! 😊\n\n📱 Please share your mobile number with country code.` + (deps.whatsappNumber ? '\n\n_Reply *1* to use this WhatsApp number_' : ''));
     return done();
   }
 
@@ -137,8 +155,8 @@ export async function handle(s, raw, deps) {
     else { replies.push('That does not look like a phone number. Please type it again, for example +977 98XXXXXXXX.'); return done(); }
     s.leadId ??= newLeadId();
     s.stage = 'service';
-    replies.push(`Thank you. ${serviceMenu}`);
-    alerts.push(alertText('🆕 New lead', s));
+    replies.push(`Great, *${s.name}*! 😊 ${serviceMenu}`);
+    alerts.push(alertText('👋 NEW CONTACT', 'Someone has started a chat with the booking assistant.', 'Chat Started', s));
     return done();
   }
 
@@ -148,7 +166,7 @@ export async function handle(s, raw, deps) {
     s.service = key;
     s.answers = {};
     s.stage = STEPS[key][0];
-    replies.push(question(s.stage, key));
+    replies.push(`Wonderful choice! ${ICONS[key]}\n\n${question(s.stage, key)}`);
     return done();
   }
 
@@ -163,7 +181,8 @@ export async function handle(s, raw, deps) {
       const n = Number(low.match(/\d+/)?.[0]);
       const max = s.stage === 'travellers' ? 60 : 90;
       if (!(n >= 1 && n <= max)) return ask(`Please type a number from 1 to ${max}.`);
-      s.answers[s.stage] = n;
+      // Keep wording such as "3-5 people" or "2 adults, 1 child"; the days are needed as a number.
+      s.answers[s.stage] = s.stage === 'days' || /^\d+( *(people|persons?|pax|adults?))?$/.test(low) ? n : text;
     } else if (s.stage === 'budget' || s.stage === 'notes') {
       s.answers[s.stage] = /^(skip|no|none|nothing)$/.test(low) ? undefined : text || undefined;
     } else {
@@ -176,7 +195,7 @@ export async function handle(s, raw, deps) {
       return ask(question(s.stage, s.service));
     }
 
-    alerts.push(alertText('📋 Trip details received', s));
+    alerts.push(alertText('🔔 NEW TRAVEL LEAD!', 'A new customer enquiry has arrived.', 'New Enquiry', s));
     s.options = [];
     s.page = 0;
     try { s.options = await deps.findOptions(s.service, s.answers); } catch (e) { console.error('Could not load options:', e.message); }
@@ -207,8 +226,8 @@ export async function handle(s, raw, deps) {
     if (!/^(1|yes|y|ok|confirm|yes,? confirm)$/.test(low)) { replies.push('Please reply *1* to confirm or *2* to start again.'); return done(); }
     s.stage = 'done';
     s.confirmedAt = new Date().toISOString();
-    replies.push(`Thank you, ${s.name}! We have your request. ✅\nYour reference is *${s.leadId}*.\n\nOur team will check availability and send you the final price and payment details here. Your booking is confirmed only after that.\n\nType *menu* to plan another trip.`);
-    alerts.push(alertText('✅ Customer confirmed the trip', s, 'Next: check availability and send the price.'));
+    replies.push(`🎉 Thank you, *${s.name}*! Your trip request is received.\n\n🆔 Request ID: *${s.leadId}*\n\nOur team will check availability and send you the final price and payment details here. Your booking is confirmed after payment.\n\n_Type *menu* to plan another trip_`);
+    alerts.push(alertText('✅ TRIP CONFIRMED BY CUSTOMER', 'Please check availability and send the final price.', 'Awaiting Price', s));
   }
   return done();
 }

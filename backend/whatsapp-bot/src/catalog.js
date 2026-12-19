@@ -34,7 +34,7 @@ export async function findOptions(service, a) {
     return stays
       .filter((h) => h.city && (want.includes(h.city.toLowerCase()) || h.city.toLowerCase().includes(want)))
       .map((h) => ({
-        id: h.slug, title: h.name, info: h.city,
+        id: h.slug, title: h.name, icon: '📍', info: h.city,
         price: h.price_from_npr > 0 ? `from NPR ${h.price_from_npr} per night` : h.price_usd_night > 0 ? `from USD ${h.price_usd_night} per night` : null,
       }));
   }

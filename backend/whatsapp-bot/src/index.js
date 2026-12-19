@@ -26,6 +26,16 @@ const save = () => {
   renameSync(`${SESSIONS}.tmp`, SESSIONS);
 };
 
+// Lead numbers count up through the year: MP-2026-001, MP-2026-002…
+const COUNTER = path('data/counter.json');
+function newLeadId() {
+  const year = new Date().getFullYear();
+  const last = existsSync(COUNTER) ? JSON.parse(readFileSync(COUNTER, 'utf8')) : {};
+  const n = last.year === year ? last.n + 1 : 1;
+  writeFileSync(COUNTER, JSON.stringify({ year, n }));
+  return `MP-${year}-${String(n).padStart(3, '0')}`;
+}
+
 // ---- QR page -------------------------------------------------------------------------------
 const view = { state: 'starting', qr: null, number: null };
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Mountain Planet WhatsApp bot</title>
@@ -94,7 +104,7 @@ async function onMessage(m) {
     s = sessions[id] = { ...newSession(), history: s?.history };
   }
 
-  const { replies, alerts } = await handle(s, text, { findOptions, whatsappNumber: number });
+  const { replies, alerts } = await handle(s, text, { findOptions, newLeadId, whatsappNumber: number });
   s.updatedAt = new Date().toISOString();
   (s.history ??= []).push({ at: s.updatedAt, in: text, out: replies });
   s.history = s.history.slice(-100);

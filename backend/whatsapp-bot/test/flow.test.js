@@ -8,7 +8,7 @@ async function chat(inputs, deps = {}) {
   const replies = [];
   const alerts = [];
   for (const t of inputs) {
-    const r = await handle(s, t, { findOptions: async () => [], whatsappNumber: '9779800000000', ...deps });
+    const r = await handle(s, t, { findOptions: async () => [], newLeadId: () => 'MP-2026-001', whatsappNumber: '9779800000000', ...deps });
     replies.push(r.replies.join('\n'));
     alerts.push(...r.alerts);
   }
@@ -20,7 +20,8 @@ test('Nepal package, start to finish, with real tours from the database', async 
   assert.equal(s.stage, 'done');
   assert.equal(s.phone, '+9779800000000');
   assert.match(replies[9], /Trek/);
-  assert.match(replies[11], /MP-W-/);
+  assert.match(replies[11], /MP-2026-001/);
+  if (process.env.SHOW) console.log([...replies, '===== ALERTS', ...alerts].join('\n-----\n'));
   assert.equal(alerts.length, 3);
   for (const a of alerts) assert.ok(a.includes(s.leadId) && a.includes('Asha'));
 });
@@ -37,6 +38,13 @@ for (const [name, n, extra] of [['uttarakhand', '2', ['Kedarnath']], ['hotel', '
   });
 }
 
+test('travellers can be typed in words', async () => {
+  for (const [typed, saved] of [['4 people', 4], ['3-5 People', '3-5 People'], ['10+', '10+'], ['2 adults, 1 child', '2 adults, 1 child']]) {
+    const { s } = await chat(['hi', 'Asha', '1', 'Nepal Travel Package', '4', typed]);
+    assert.equal(s.answers.travellers, saved);
+  }
+});
+
 test('wrong answers are asked again', async () => {
   const { s } = await chat(['hi', '5', 'Asha', 'abc', '9812345678', '9', '1', 'x', '1', 'many', '2']);
   assert.equal(s.stage, 'dates');
@@ -50,7 +58,7 @@ test('the website message reaches the team alert', async () => {
 
 test('human handover alerts the team and the bot goes quiet', async () => {
   const { alerts, replies } = await chat(['hi', 'Asha', '1', 'human', 'are you there']);
-  assert.match(alerts.at(-1), /human/);
+  assert.match(alerts.at(-1), /CUSTOMER NEEDS HELP/);
   assert.equal(replies.at(-1), '');
 });
 
