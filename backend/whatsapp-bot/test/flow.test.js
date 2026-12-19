@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findOptions } from '../src/catalog.js';
+import { findOptions, tripInfo } from '../src/catalog.js';
 import { handle, isForTeam, isTrigger, newSession } from '../src/flow.js';
 
 async function chat(inputs, deps = {}) {
@@ -8,7 +8,7 @@ async function chat(inputs, deps = {}) {
   const replies = [];
   const alerts = [];
   for (const t of inputs) {
-    const r = await handle(s, t, { findOptions: async () => [], newLeadId: () => 'MP-2026-001', whatsappNumber: '9779800000000', ...deps });
+    const r = await handle(s, t, { findOptions: async () => [], tripInfo: async () => null, newLeadId: () => 'MP-2026-001', whatsappNumber: '9779800000000', ...deps });
     replies.push(r.replies.join('\n'));
     alerts.push(...r.alerts);
   }
@@ -60,6 +60,33 @@ test('human handover alerts the team and the bot goes quiet', async () => {
   const { alerts, replies } = await chat(['hi', 'Asha', '1', 'human', 'are you there']);
   assert.match(alerts.at(-1), /CUSTOMER NEEDS HELP/);
   assert.equal(replies.at(-1), '');
+});
+
+const BOOKED = ['hi', 'Asha', '1', '1', '1', '4', '15 January', '5', 'skip', 'skip', '1', '1'];
+test('support after confirmation', async () => {
+  const run = (...more) => chat([...BOOKED, ...more], { findOptions, tripInfo });
+  const [status, included, change, cancel, keep, ask, again, team] = await Promise.all([
+    run('0', '1'), run('3'), run('change date', '20 January, 6 people'), run('4', '1', '1', '4'), run('4', '2'), run('Do I need a permit?', 'thank you'), run('6'), run('5'),
+  ]);
+  if (process.env.SHOW) for (const c of [status, included, change, cancel, ask]) console.log(c.replies.slice(11).join('\n-----\n'), '\n===== LAST ALERT\n', c.alerts.at(-1), '\n##########');
+  assert.match(status.replies.at(-2), /How can I help/);
+  assert.match(status.replies.at(-1), /MP-2026-001[\s\S]*Mardi Himal[\s\S]*Waiting/);
+  assert.match(included.replies.at(-1), /Day 3/);
+  assert.match(change.alerts.at(-1), /CHANGE REQUEST[\s\S]*20 January, 6 people/);
+  assert.equal(change.s.stage, 'done');
+  assert.equal(cancel.s.trips[0].status, 'Cancellation requested');
+  assert.match(cancel.replies.at(-1), /already with our team/);
+  assert.equal(cancel.alerts.length, 4);
+  assert.equal(keep.alerts.length, 3);
+  assert.match(ask.alerts.at(-1), /Do I need a permit/);
+  assert.match(ask.replies.at(-1), /welcome/);
+  assert.equal(again.s.stage, 'service');
+  assert.equal(again.s.trips.length, 1);
+  assert.equal(team.s.stage, 'human');
+});
+
+test('every published option has details the bot can send', async () => {
+  for (const o of (await findOptions('nepal', { style: 'Any', days: 10 })).slice(0, 4)) assert.ok((await tripInfo('nepal', o.id)).length > 50);
 });
 
 test('menu keeps the name and number', async () => {

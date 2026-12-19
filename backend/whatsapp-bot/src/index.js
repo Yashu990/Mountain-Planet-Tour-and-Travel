@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, generateMessageIDV2, jidNormalizedUser, useMultiFileAuthState } from 'baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
-import { findOptions } from './catalog.js';
+import { findOptions, tripInfo } from './catalog.js';
+import { editTrip, parseTicket, ticketData } from './ticket.js';
+import { writeVoucher } from './voucher.js';
 import { handle, isForTeam, isTrigger, newSession } from './flow.js';
 
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -61,11 +63,11 @@ let sock;
 let retry = 0;
 const sentByBot = new Set();
 
-async function send(jid, text) {
+async function send(jid, content) {
   const messageId = generateMessageIDV2(sock.user?.id);
   sentByBot.add(messageId);
   if (sentByBot.size > 2000) sentByBot.delete(sentByBot.values().next().value);
-  await sock.sendMessage(jid, { text }, { messageId });
+  await sock.sendMessage(jid, typeof content === 'string' ? { text: content } : content, { messageId });
 }
 
 const textOf = (m) => {
@@ -81,9 +83,11 @@ async function onMessage(m) {
   const text = textOf(m).trim();
   const number = phoneOf(m.key);
   const id = number ?? jid;
+  const isSelf = m.key.fromMe && [sock.user.id, sock.user.lid].some((u) => u && [m.key.remoteJid, m.key.remoteJidAlt].includes(jidNormalizedUser(u)));
 
   if (m.key.fromMe) {
     if (sentByBot.has(m.key.id)) return;
+    if (isSelf) return onAdminCommand(jid, text);
     if (!sessions[id]) {
       if (!ANSWER_ALL) return;
       sessions[id] = newSession(); // you are already talking to this person, so the bot stays out
@@ -94,24 +98,85 @@ async function onMessage(m) {
     save();
     return;
   }
-  if (!text || number === ADMIN) return;
+  if (ADMIN && number === ADMIN) return onAdminCommand(jid, text);
+  if (!text) return;
 
   let s = sessions[id];
   if (s?.pausedUntil > Date.now()) return;
-  const stale = ANSWER_ALL && s && Date.now() - Date.parse(s.updatedAt) > NEW_CHAT_MS;
+  const old = s && Date.now() - Date.parse(s.updatedAt) > NEW_CHAT_MS;
+  if (old && s.trips?.length) s.stage = 'done'; // a returning customer gets the help menu
+  const stale = ANSWER_ALL && old && !s.trips?.length;
+  // Two automatic replies can answer each other forever; step back when a chat is that fast.
+  if (s?.history?.filter((h) => Date.now() - Date.parse(h.at) < 5 * 60e3).length >= 40) return;
   if (!s || stale || isTrigger(text)) { // a booking word or a website button always starts a fresh conversation
     if (!isTrigger(text) && (!ANSWER_ALL || isForTeam(text))) return;
-    s = sessions[id] = { ...newSession(), history: s?.history };
+    s = sessions[id] = { ...newSession(), history: s?.history, trips: s?.trips };
   }
 
-  const { replies, alerts } = await handle(s, text, { findOptions, newLeadId, whatsappNumber: number });
+  const { replies, alerts } = await handle(s, text, { findOptions, tripInfo, newLeadId, whatsappNumber: number });
   s.updatedAt = new Date().toISOString();
+  s.jid = jid;
   (s.history ??= []).push({ at: s.updatedAt, in: text, out: replies });
   s.history = s.history.slice(-100);
   save();
   for (const r of replies) await send(jid, r);
   const admin = ADMIN ? `${ADMIN}@s.whatsapp.net` : jidNormalizedUser(sock.user.id);
   for (const a of alerts) await send(admin, a).catch((e) => console.error('Alert not sent:', e.message));
+}
+
+function findTrip(leadId) {
+  for (const s of Object.values(sessions)) {
+    const trip = s.jid && s.trips?.find((t) => t.leadId.toLowerCase() === leadId.toLowerCase());
+    if (trip) return { s, trip };
+  }
+  return null;
+}
+
+async function onTicket(jid, text) {
+  const t = parseTicket(text);
+  if (t.error) return send(jid, t.error);
+  const found = findTrip(t.leadId);
+  if (!found) return send(jid, `No confirmed request found with ID ${t.leadId}.`);
+  const { s, trip } = found;
+  if (!t.sample && trip.status === 'Cancellation requested') return send(jid, `${trip.leadId} has a cancellation request, so no ticket was sent. If the customer still wants to travel, first send:\n#status ${trip.leadId} Active`);
+  try {
+    mkdirSync(path('data/vouchers'), { recursive: true });
+    const file = path(`data/vouchers/${t.sample ? 'SAMPLE-' : ''}${trip.leadId}.pdf`);
+    await writeVoucher(await ticketData(s, trip, t), file);
+    const pdf = { document: readFileSync(file), mimetype: 'application/pdf', fileName: `${t.sample ? 'SAMPLE ' : ''}Mountain Planet ${trip.leadId}.pdf` };
+    await send(s.jid, { ...pdf, caption: t.sample
+      ? `📄 This is a *sample* voucher for ${trip.leadId}. It is not a confirmed booking.`
+      : `🎉 *Your booking is confirmed!*\n\n🆔 Booking ID: *${trip.leadId}*\n📄 Your travel voucher is attached.\n\nPlease check the details. _Reply *0* for the help menu_` });
+    if (!t.sample) { trip.status = 'Booking confirmed'; Object.assign(trip, { total: t.total, paid: t.paid }); save(); }
+    await send(jid, { ...pdf, caption: `✅ ${t.sample ? 'Sample' : 'Ticket'} sent to ${s.name} (${s.phone}).` });
+  } catch (e) {
+    console.error('Ticket failed:', e.message);
+    await send(jid, `❌ Ticket problem for ${trip.leadId}: ${e.message}`);
+  }
+}
+
+// In your "Message yourself" chat (or from ADMIN_NUMBER): "#status MP-2026-001 Booking confirmed"
+// saves the new status and tells the customer.
+async function onAdminCommand(jid, text) {
+  if (/^#(ticket|sample)\b/i.test(text)) return onTicket(jid, text);
+  const [, command, id, value = ''] = text.match(/^#(date|travellers|nochange)\b\s*(MP-\S+)?\s*(.*)$/is) ?? [];
+  if (command) {
+    const found = id && findTrip(id);
+    if (!found) return send(jid, `No confirmed request found${id ? ` with ID ${id}` : ''}. Example:\n#${command.toLowerCase()} MP-2026-001`);
+    const answer = editTrip(found.trip, command.toLowerCase(), value);
+    save();
+    return send(jid, answer);
+  }
+  if (!/^#status\b/i.test(text)) return;
+  const [, leadId, status] = text.match(/^#status\s+(MP-\S+)\s+(.{2,200})$/is) ?? [];
+  if (!leadId) return send(jid, 'Please write it like this:\n#status MP-2026-001 Booking confirmed');
+  const found = findTrip(leadId);
+  if (!found) return send(jid, `No confirmed request found with ID ${leadId}.`);
+  const { s, trip } = found;
+  trip.status = status.trim();
+  save();
+  await send(s.jid, `🔔 *Booking update*\n\n🆔 Request ID: *${trip.leadId}*\n📌 Status: *${trip.status}*\n\n_Reply *0* for the help menu_`);
+  return send(jid, `✅ ${trip.leadId} updated and ${s.name} has been told.`);
 }
 
 // One message at a time, so quick replies from a customer are handled in order.

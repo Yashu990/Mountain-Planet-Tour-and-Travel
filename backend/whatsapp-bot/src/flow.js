@@ -1,6 +1,9 @@
 // The booking conversation. No WhatsApp code here: handle() takes the customer's session and text,
 // changes the session, and returns the replies to send and the alerts for the team.
 
+import { longDate, readDate } from './dates.js';
+import { addTrip, support } from './support.js';
+
 export const SERVICES = {
   nepal: 'Nepal Package',
   uttarakhand: 'Uttarakhand Package',
@@ -67,11 +70,12 @@ export function summary(s) {
   return rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
-function alertText(title, intro, status, s) {
+function alertText(title, intro, status, s, request) {
   return [
     `*${title}*`,
     `Hello Admin! ${intro}`,
     `*Customer Information*\n👤 Name: ${s.name ?? '-'}\n📱 Phone: ${s.phone ?? '-'}`,
+    request && `*Customer says*\n💬 ${request}`,
     s.service && `*Travel Requirements*\n${summary(s)}`,
     s.firstMessage && `*First message*\n${s.firstMessage}`,
     `*Lead Status:* ${status}\n*Lead ID:* ${s.leadId ?? '-'}`,
@@ -101,6 +105,7 @@ const confirmText = (s) => `📋 *Your trip summary*\n\n${summary(s)}\n\nIs ever
 
 /**
  * deps.findOptions(service, answers) → [{ id, title, info, price }]
+ * deps.tripInfo(service, id) → text about what the trip includes, or null
  * deps.newLeadId() → the next lead number
  * deps.whatsappNumber: the customer's own number if known, so they need not type it.
  */
@@ -130,15 +135,21 @@ export async function handle(s, raw, deps) {
     replies.push('Namaste! 🙏 Welcome to *Mountain Planet* 🏔️\n\nI am your travel assistant, and I will help you plan your trip in a few quick steps.\n\n😊 May I know your name?\n\n_Type *human* to talk to our team or *menu* to start again_');
     return done();
   }
-  if (/^(human|agent|talk to (a )?human|help me|call me)$/.test(low)) {
+  const toTeam = () => {
     s.stage = 'human';
     s.leadId ??= newLeadId();
     replies.push('Sure. Our team has been told and will reply to you here soon.\nType *menu* if you want to use the booking assistant again.');
     alerts.push(alertText('🙋 CUSTOMER NEEDS HELP', 'A customer wants to talk to a person. Please reply to them.', 'Human Assistance', s));
     return done();
-  }
+  };
+  if (/^(human|agent|talk to (a )?human|help me|call me)$/.test(low)) return toTeam();
   if (/^(menu|restart|start again)$/.test(low)) return restart();
-  if (s.stage === 'human' || s.stage === 'done') return done(); // the team is handling it
+  if (s.stage === 'human') return done(); // the team is handling it
+  if (['done', 'change', 'cancel'].includes(s.stage)) {
+    const tell = (title, intro, status, trip, request) => alerts.push(alertText(title, intro, status, { name: s.name, phone: s.phone, ...trip }, request));
+    await support(s, text, { ...deps, serviceName: (k) => SERVICES[k] }, { replies, tell, restart, toTeam });
+    return done();
+  }
 
   if (s.stage === 'name') {
     if (text.length < 2 || !/\p{L}/u.test(text)) { replies.push('Please type your name.'); return done(); }
@@ -187,7 +198,8 @@ export async function handle(s, raw, deps) {
       s.answers[s.stage] = /^(skip|no|none|nothing)$/.test(low) ? undefined : text || undefined;
     } else {
       if (text.length < 2) return ask(question(s.stage, s.service));
-      s.answers[s.stage] = text;
+      const date = s.stage === 'dates' && readDate(text);
+      s.answers[s.stage] = date ? longDate(date) : text;
     }
 
     if (at + 1 < steps.length) {
@@ -226,8 +238,9 @@ export async function handle(s, raw, deps) {
     if (!/^(1|yes|y|ok|confirm|yes,? confirm)$/.test(low)) { replies.push('Please reply *1* to confirm or *2* to start again.'); return done(); }
     s.stage = 'done';
     s.confirmedAt = new Date().toISOString();
-    replies.push(`🎉 Thank you, *${s.name}*! Your trip request is received.\n\n🆔 Request ID: *${s.leadId}*\n\nOur team will check availability and send you the final price and payment details here. Your booking is confirmed after payment.\n\n_Type *menu* to plan another trip_`);
-    alerts.push(alertText('✅ TRIP CONFIRMED BY CUSTOMER', 'Please check availability and send the final price.', 'Awaiting Price', s));
+    addTrip(s);
+    replies.push(`🎉 Thank you, *${s.name}*! Your trip request is received.\n\n🆔 Request ID: *${s.leadId}*\n\nOur team will check availability and send you the final price and payment details here. Your booking is confirmed after payment.\n\n💁 Need anything else? Reply *0* for the help menu: status, changes, what is included, cancellation and more.`);
+    alerts.push(alertText('✅ TRIP CONFIRMED BY CUSTOMER', `Please check availability and send the final price.\n\nAfter payment, send the ticket from here:\n#ticket ${s.leadId} TOTAL PAID`, 'Awaiting Price', s));
   }
   return done();
 }
