@@ -1,0 +1,6 @@
+node_modules/
+.env
+# WhatsApp login keys and customer chats: never commit
+auth/
+auth-old-*/
+data/

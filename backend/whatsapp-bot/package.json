@@ -1,0 +1,18 @@
+{
+  "name": "mountain-planet-whatsapp-bot",
+  "private": true,
+  "type": "module",
+  "description": "WhatsApp booking chatbot for Mountain Planet (Baileys, QR login).",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/flow.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "baileys": "^7.2.4",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
+  }
+}
