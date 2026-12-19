@@ -7,7 +7,7 @@ import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, ge
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { findOptions } from './catalog.js';
-import { handle, isTrigger, newSession } from './flow.js';
+import { handle, isForTeam, isTrigger, newSession } from './flow.js';
 
 const path = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 if (existsSync(path('.env'))) process.loadEnvFile(path('.env'));
@@ -15,6 +15,7 @@ const ADMIN = (process.env.ADMIN_NUMBER ?? '').replace(/\D/g, '');
 const ANSWER_ALL = process.env.BOT_MODE === 'all';
 const PORT = 8090;
 const OWNER_PAUSE_MS = 12 * 3600e3; // when you answer a customer yourself, the bot stays quiet this long
+const NEW_CHAT_MS = 24 * 3600e3; // in "all" mode, a customer who returns after this long is greeted again
 const startedAt = Date.now() / 1000;
 
 mkdirSync(path('data'), { recursive: true });
@@ -72,7 +73,11 @@ async function onMessage(m) {
   const id = number ?? jid;
 
   if (m.key.fromMe) {
-    if (sentByBot.has(m.key.id) || !sessions[id]) return;
+    if (sentByBot.has(m.key.id)) return;
+    if (!sessions[id]) {
+      if (!ANSWER_ALL) return;
+      sessions[id] = newSession(); // you are already talking to this person, so the bot stays out
+    }
     // You answered this customer yourself: the bot steps back. Send "#bot" in the chat to bring it back.
     if (/^#bot$/i.test(text)) { delete sessions[id].pausedUntil; if (sessions[id].stage === 'human') sessions[id].stage = 'done'; }
     else sessions[id].pausedUntil = Date.now() + OWNER_PAUSE_MS;
@@ -83,9 +88,10 @@ async function onMessage(m) {
 
   let s = sessions[id];
   if (s?.pausedUntil > Date.now()) return;
-  if (!s || (['done', 'human'].includes(s.stage) && isTrigger(text))) {
-    if (!s && !ANSWER_ALL && !isTrigger(text)) return;
-    s = sessions[id] = newSession();
+  const stale = ANSWER_ALL && s && Date.now() - Date.parse(s.updatedAt) > NEW_CHAT_MS;
+  if (!s || stale || isTrigger(text)) { // a booking word or a website button always starts a fresh conversation
+    if (!isTrigger(text) && (!ANSWER_ALL || isForTeam(text))) return;
+    s = sessions[id] = { ...newSession(), history: s?.history };
   }
 
   const { replies, alerts } = await handle(s, text, { findOptions, whatsappNumber: number });
@@ -119,7 +125,7 @@ async function connect() {
     if (connection === 'open') {
       retry = 0;
       Object.assign(view, { state: 'open', qr: null, number: sock.user.id.split(/[@:]/)[0] });
-      console.log(`Connected to WhatsApp. Mode: ${ANSWER_ALL ? 'answers every new private chat' : 'starts when someone sends "book"'}`);
+      console.log(`Connected to WhatsApp. Mode: ${ANSWER_ALL ? 'answers every new private chat' : 'starts on "book" or a message from the website WhatsApp buttons'}`);
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;

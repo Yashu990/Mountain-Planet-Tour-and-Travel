@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findOptions } from '../src/catalog.js';
-import { handle, isTrigger, newSession } from '../src/flow.js';
+import { handle, isForTeam, isTrigger, newSession } from '../src/flow.js';
 
 async function chat(inputs, deps = {}) {
   const s = newSession();
@@ -42,6 +42,12 @@ test('wrong answers are asked again', async () => {
   assert.equal(s.stage, 'dates');
 });
 
+test('the website message reaches the team alert', async () => {
+  const { s, alerts } = await chat(['Hello Mountain Planet Nepal, I would like to know more about the Mardi Himal Trek (5 days).', 'Asha', '1']);
+  assert.equal(s.stage, 'service');
+  assert.match(alerts[0], /Mardi Himal/);
+});
+
 test('human handover alerts the team and the bot goes quiet', async () => {
   const { alerts, replies } = await chat(['hi', 'Asha', '1', 'human', 'are you there']);
   assert.match(alerts.at(-1), /human/);
@@ -56,5 +62,10 @@ test('menu keeps the name and number', async () => {
 
 test('only clear booking words start the bot', () => {
   assert.ok(isTrigger('Book') && isTrigger('book a trip'));
+  assert.ok(isTrigger('Hello Mountain Planet Nepal, I would like to plan a trip to Nepal.'));
+  assert.ok(isTrigger('Namaste Mountain Planet, I am Asha. I used the Plan my trip chat:\nDays: 5'));
+  assert.ok(!isTrigger('Hello Mountain Planet Nepal, I would like to change or ask about my booking.'));
+  assert.ok(!isTrigger('Namaste, I am from Hotel Everest (P-12).'));
+  assert.ok(isForTeam('Namaste, I am from Hotel Everest (P-12).') && !isForTeam('Hi, is the Everest trek open?'));
   assert.ok(!isTrigger('I read your book yesterday') && !isTrigger('hi'));
 });

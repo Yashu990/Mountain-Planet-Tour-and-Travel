@@ -54,7 +54,7 @@ export function summary(s) {
 
 const alertText = (title, s, extra = '') =>
   `*${title}*\nLead ID: ${s.leadId ?? '-'}\nName: ${s.name ?? '-'}\nPhone: ${s.phone ?? '-'}` +
-  (s.service ? `\n${summary(s)}` : '') + (extra ? `\n${extra}` : '');
+  (s.service ? `\n${summary(s)}` : '') + (s.firstMessage ? `\nFirst message: ${s.firstMessage}` : '') + (extra ? `\n${extra}` : '');
 
 function newLeadId() {
   const d = new Date();
@@ -64,8 +64,14 @@ function newLeadId() {
 
 export const newSession = () => ({ stage: 'new', answers: {}, options: [], page: 0 });
 
+const isKeyword = (text) => /^(book|booking|book (a )?(trip|tour|hotel|cab)|start booking)[.! ]*$/i.test(text.trim());
+// The message filled in by the WhatsApp buttons on the website and in the app ("Hello Mountain Planet Nepal, I would like…").
+const isSiteMessage = (text) => /^(hello|hi|namaste),? mountain planet\b/i.test(text.trim());
+// Messages from the site's buttons meant for a person (booking changes, call-backs, partners), not for the booking questions.
+export const isForTeam = (text) => /ask about my booking|call me back|talk to an expert|have a question|^namaste, i am from /i.test(text.trim());
+
 /** Does this text start the bot in "keyword" mode? */
-export const isTrigger = (text) => /^(book|booking|book (a )?(trip|tour|hotel|cab)|start booking)[.! ]*$/i.test(text.trim());
+export const isTrigger = (text) => isKeyword(text) || (isSiteMessage(text) && !isForTeam(text));
 
 const PAGE = 5;
 function optionsText(s) {
@@ -89,7 +95,7 @@ export async function handle(s, raw, deps) {
   const done = () => ({ replies, alerts });
   const restart = () => {
     const { name, phone } = s;
-    Object.assign(s, newSession(), { leadId: undefined, service: undefined, selected: undefined });
+    Object.assign(s, newSession(), { leadId: undefined, service: undefined, selected: undefined, firstMessage: undefined });
     if (name && phone) {
       Object.assign(s, { name, phone, leadId: newLeadId(), stage: 'service' });
       replies.push(`Let's start again, ${name}. ${serviceMenu}`);
@@ -101,6 +107,7 @@ export async function handle(s, raw, deps) {
   };
 
   if (s.stage === 'new') {
+    if (text && !isKeyword(text)) s.firstMessage = text;
     s.stage = 'name';
     replies.push('Namaste! 🙏 Welcome to *Mountain Planet*.\nI am the booking assistant and I can help you plan your trip.\n\nType *human* at any time to talk to our team, or *menu* to start again.\n\nWhat is your name?');
     return done();
